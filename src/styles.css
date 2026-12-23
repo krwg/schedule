@@ -1372,6 +1372,7 @@ html[data-theme='dark'] .day-cell.is-work .cell-meta {
     top: 0;
     z-index: 2;
     padding-top: 4px;
+    border-radius: var(--radius);
     background: linear-gradient(var(--sidebar), var(--sidebar) 85%, transparent);
   }
 

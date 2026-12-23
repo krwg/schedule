@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mobile sticky status card no longer shows a square backdrop behind the rounded panel
 - Season menu is Auto / Winter / Off only
 - Status clock pauses while the tab is hidden; month cells use content-visibility
 - Off-duty title: “Не работаю, до начала смены”
