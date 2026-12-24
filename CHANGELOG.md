@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.1]
+
+- Publishing no longer freezes the launcher: Git and GitHub calls run off the window thread, with a timeout instead of an endless wait
+- The publish folder must be empty or contain only the schedule site. Documents, Desktop, Downloads, and a folder that already belongs to another repository are refused
+- After the first publish, an update sends only calendar.config.json. The rest of the site stays as it was published
+- The publish panel shows a step log, including the Git or Pages error if something fails
+- Sign in to GitHub first. The launcher then shows the profile and looks for a repository named schedule, so publishing a new calendar and updating an existing one use the same place
+- GitHub sign-in opens a browser login window. A pasted token is only the fallback when neither Git Credential Manager nor GitHub CLI is available
+- The launcher updates only when the published version is newer, and the Windows update step accepts a folder path with spaces
+- Git push uses the signed-in GitHub token. A saved token that can only read the repository is reported instead of a terminal prompt error
+- If the calendar is already on GitHub, the launcher asks for a folder, clones the repository there, and later updates only calendar.config.json from that folder
+- Sick leave and vacation replace the day snowflake or stripe with a red mark, and the day itself stays translucent
+
 ## [1.3.0]
 
 - Portable launcher [1.3.0]: Russian and English UI, setup wizard with required fields, schedule library, live Pages preview, GitHub push and Pages setup, automatic updates, and release notes in Markdown

@@ -9,7 +9,7 @@
 [![Live](https://img.shields.io/badge/GitHub%20Pages-live-0A7F6C?style=flat-square)](https://krwg.github.io/schedule/)
 [![Release](https://img.shields.io/github/v/release/krwg/schedule?style=flat-square)](https://github.com/krwg/schedule/releases)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Vite-3178C6?style=flat-square)](./package.json)
-[![Launcher](https://img.shields.io/badge/launcher-%5B1.3.0%5D-111111?style=flat-square)](https://github.com/krwg/schedule/releases)
+[![Launcher](https://img.shields.io/badge/launcher-%5B1.3.1%5D-111111?style=flat-square)](https://github.com/krwg/schedule/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)](./LICENSE)
 
 <img src="./docs/screenshot-dark.png" alt="When I work — вид месяца, тёмная тема" width="820">
@@ -43,7 +43,7 @@
 
 Обычный путь не требует правок TypeScript.
 
-1. Откройте [релизы](https://github.com/krwg/schedule/releases) и скачайте портативный лаунчер **[1.3.0]**.
+1. Откройте [релизы](https://github.com/krwg/schedule/releases) и скачайте портативный лаунчер **[1.3.1]**.
 2. Запустите его на Windows 10/11 (32 или 64 бита), Linux или macOS 12+.
 3. Нажмите **Создать свое расписание** и заполните мастер. Сам лаунчер доступен на русском и английском.
 4. На главном экране откройте конфиг, добавьте дежурства, события, больничный или отпуск и опубликуйте на GitHub Pages.
@@ -155,7 +155,7 @@ Vite `base` берётся из `site.basePath`. Локальный прод-б�
 
 ## Релизы
 
-История в [CHANGELOG.md](./CHANGELOG.md). Следующая публикуемая версия лаунчера и проекта — **[1.3.0]**. В сообщениях коммитов версия пишется как `[1.3.0]`; git-тег — `1.3.0`.
+История в [CHANGELOG.md](./CHANGELOG.md). Текущая версия лаунчера и проекта — **[1.3.1]**. В сообщениях коммитов версия пишется как `[1.3.1]`; git-тег — `1.3.1`.
 
 ## Лицензия
 

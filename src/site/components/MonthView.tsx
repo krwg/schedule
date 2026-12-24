@@ -70,7 +70,6 @@ export function MonthView({
           const holidayName = holiday ? holidayTitle(holiday, lang) : null
           const dayEvents = eventsByDate?.get(ymd) ?? []
           const absence = absencesByDate?.get(ymd)
-          const absenceColor = absence?.kind === 'sick' ? '#d46a8a' : '#3d9a78'
           const classes = [
             'day-cell',
             m !== month ? 'is-outside' : '',
@@ -109,33 +108,36 @@ export function MonthView({
                   <HolidayMark mark={holiday.mark} size={15} />
                 </span>
               ) : null}
-              {work ? (
-                season ? (
-                  <span className="work-mark">
-                    <SeasonMark size={13} variant="solid" />
-                  </span>
-                ) : (
-                  <span className="work-pill" aria-hidden />
-                )
-              ) : null}
-              {dutyStart ? (
-                season ? (
-                  <span className="work-mark duty-snow">
-                    <SeasonMark size={13} color="var(--duty)" />
-                  </span>
-                ) : (
-                  <span className="duty-pill" aria-hidden />
-                )
-              ) : null}
               {absence ? (
                 season ? (
-                  <span className="work-mark">
-                    <SeasonMark size={12} color={absenceColor} />
+                  <span className="work-mark absence-mark">
+                    <SeasonMark size={13} color="var(--danger)" />
                   </span>
                 ) : (
-                  <span className="absence-pill" style={{ background: absenceColor }} aria-hidden />
+                  <span className="absence-pill" aria-hidden />
                 )
-              ) : null}
+              ) : (
+                <>
+                  {work ? (
+                    season ? (
+                      <span className="work-mark">
+                        <SeasonMark size={13} variant="solid" />
+                      </span>
+                    ) : (
+                      <span className="work-pill" aria-hidden />
+                    )
+                  ) : null}
+                  {dutyStart ? (
+                    season ? (
+                      <span className="work-mark duty-snow">
+                        <SeasonMark size={13} color="var(--duty)" />
+                      </span>
+                    ) : (
+                      <span className="duty-pill" aria-hidden />
+                    )
+                  ) : null}
+                </>
+              )}
               {dayEvents.length ? (
                 <span className="event-dots" aria-hidden>
                   {dayEvents.slice(0, 3).map((event, i) =>
@@ -147,7 +149,7 @@ export function MonthView({
                   )}
                 </span>
               ) : null}
-              {spillOnly && season ? (
+              {spillOnly && season && !absence ? (
                 <span className="work-mark is-spill-mark">
                   <SeasonMark size={11} variant="outline" />
                 </span>

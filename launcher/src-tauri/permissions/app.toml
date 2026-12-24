@@ -97,3 +97,33 @@ commands.allow = ["prepare_site"]
 identifier = "allow-publish-github"
 description = "Push the schedule repository and enable GitHub Pages"
 commands.allow = ["publish_github"]
+
+[[permission]]
+identifier = "allow-clone-schedule"
+description = "Clone the schedule repository into the folder chosen by the user"
+commands.allow = ["clone_schedule"]
+
+[[permission]]
+identifier = "allow-github-account"
+description = "Read the signed-in GitHub account"
+commands.allow = ["github_account"]
+
+[[permission]]
+identifier = "allow-github-profile"
+description = "Read the signed-in GitHub profile and schedule repository"
+commands.allow = ["github_profile"]
+
+[[permission]]
+identifier = "allow-github-logout"
+description = "Sign the launcher out of GitHub"
+commands.allow = ["github_logout"]
+
+[[permission]]
+identifier = "allow-github-login-start"
+description = "Start GitHub browser login"
+commands.allow = ["github_login_start"]
+
+[[permission]]
+identifier = "allow-github-login-status"
+description = "Read GitHub login progress"
+commands.allow = ["github_login_status"]

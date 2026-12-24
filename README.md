@@ -9,7 +9,7 @@
 [![Live](https://img.shields.io/badge/GitHub%20Pages-live-0A7F6C?style=flat-square)](https://krwg.github.io/schedule/)
 [![Release](https://img.shields.io/github/v/release/krwg/schedule?style=flat-square)](https://github.com/krwg/schedule/releases)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Vite-3178C6?style=flat-square)](./package.json)
-[![Launcher](https://img.shields.io/badge/launcher-%5B1.3.0%5D-111111?style=flat-square)](https://github.com/krwg/schedule/releases)
+[![Launcher](https://img.shields.io/badge/launcher-%5B1.3.1%5D-111111?style=flat-square)](https://github.com/krwg/schedule/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)](./LICENSE)
 
 <img src="./docs/screenshot-dark.png" alt="When I work — month view, dark theme" width="820">
@@ -43,7 +43,7 @@ Step-by-step: **[docs/GUIDE.md](./docs/GUIDE.md)** · [Русский гайд](
 
 The ordinary path does not require editing TypeScript.
 
-1. Open [Releases](https://github.com/krwg/schedule/releases) and download the portable launcher **[1.3.0]**.
+1. Open [Releases](https://github.com/krwg/schedule/releases) and download the portable launcher **[1.3.1]**.
 2. Run it on Windows 10/11 (32-bit or 64-bit), Linux, or macOS 12+.
 3. Click **Create your schedule** and fill the wizard. The launcher itself is available in Russian and English.
 4. On the home screen, open a config, add duties, events, sick leave, or vacation, then publish to GitHub Pages.
@@ -173,7 +173,7 @@ WDAC can block Vite/Rollup native binaries on some Windows setups. The productio
 
 ## Releases
 
-Versioned in [CHANGELOG.md](./CHANGELOG.md). The next published launcher and project version is **[1.3.0]**. Commit messages use the bracket form `[1.3.0]`; the git tag itself is `1.3.0`.
+Versioned in [CHANGELOG.md](./CHANGELOG.md). The current launcher and project version is **[1.3.1]**. Commit messages use the bracket form `[1.3.1]`; the git tag itself is `1.3.1`.
 
 ## License
 

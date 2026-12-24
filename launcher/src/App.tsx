@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { listen } from '@tauri-apps/api/event'
 import type { AbsenceEntry, AbsenceKind, CalendarConfig, DutyEntry, EventEntry, HolidayPack, Lang, ThemeMode } from '@calendar/config/types'
 import { PATTERN_TEMPLATES, patternKind } from '@calendar/engine/patterns'
 import { validateCalendar } from '@calendar/config/validate'
-import { api, type LauncherSettings, type PublishResult, type ScheduleMeta, type UpdateInfo } from './api'
+import { api, isTauri, type GithubProfile, type LauncherSettings, type PublishResult, type ScheduleMeta, type UpdateInfo } from './api'
 import { pagesFromRepoUrl } from '@calendar/config/pages'
 import { siteFiles } from './sitePublish'
 import {
@@ -62,10 +63,16 @@ export default function App() {
   const [absenceDate, setAbsenceDate] = useState('')
   const [absenceKind, setAbsenceKind] = useState<AbsenceKind>('sick')
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('appearance')
-  const [appVersion, setAppVersion] = useState('1.3.0')
+  const [appVersion, setAppVersion] = useState('1.3.1')
   const [repoInput, setRepoInput] = useState('')
   const [githubToken, setGithubToken] = useState('')
+  const [profile, setProfile] = useState<GithubProfile | null>(null)
+  const [loginOpen, setLoginOpen] = useState(false)
+  const [loginCode, setLoginCode] = useState<string | null>(null)
+  const [loginManual, setLoginManual] = useState(false)
   const [publishBusy, setPublishBusy] = useState(false)
+  const [publishLog, setPublishLog] = useState<string[]>([])
+  const [publishedOnce, setPublishedOnce] = useState(false)
   const [publishResult, setPublishResult] = useState<PublishResult | null>(null)
 
   const issues = useMemo(() => (cfg ? validateCalendar(cfg) : []), [cfg])
@@ -107,15 +114,40 @@ export default function App() {
     setCfg(next)
     setEventColor(next.marks?.[0]?.color ?? '#c45c26')
     setEventMark(next.marks?.[0]?.id ?? 'event')
-    setRepoInput(next.site.repoUrl ?? next.profile.github ?? '')
+    setRepoInput(next.site.repoUrl ?? profile?.repo_url ?? next.profile.github ?? '')
     setPublishResult(null)
+    setPublishLog([])
+    setPublishedOnce(false)
     setMode('edit')
     setStatus('')
   }
 
   useEffect(() => {
     void refresh()
+    void loadProfile()
+  }, [])
 
+  async function loadProfile() {
+    try {
+      const next = await api.githubProfile()
+      setProfile(next)
+      if (next.repo_url) setRepoInput((current) => current || next.repo_url || '')
+      return next
+    } catch {
+      setProfile(null)
+      return null
+    }
+  }
+
+  useEffect(() => {
+    if (!isTauri()) return
+    let stop: (() => void) | undefined
+    void listen<string>('publish-log', (event) => {
+      setPublishLog((lines) => [...lines, event.payload])
+    }).then((unlisten) => {
+      stop = unlisten
+    })
+    return () => stop?.()
   }, [])
 
   async function saveCurrent(next = cfg, nextFolder = folder, id = activeId) {
@@ -123,7 +155,12 @@ export default function App() {
     const name = next.profile.name || 'Schedule'
     const json = `${JSON.stringify(next, null, 2)}\n`
     await api.writeSchedule(id, name, nextFolder, json)
-    if (nextFolder) await api.writePublish(nextFolder, json, publishReadme(next))
+    try {
+      if (nextFolder && !profile?.schedule_ready) await api.writePublish(nextFolder, json, publishReadme(next))
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error))
+      return
+    }
     setCfg(next)
     setSchedules(await api.listSchedules())
     setStatus(t(uiLang(settings.language), 'saved'))
@@ -152,14 +189,21 @@ export default function App() {
       }
     }
     const id = `s${Date.now()}`
-    await api.writeSchedule(id, next.profile.name, draft.folder, `${JSON.stringify(next, null, 2)}\n`)
-    await api.writePublish(draft.folder, `${JSON.stringify(next, null, 2)}\n`, publishReadme(next))
+    try {
+      await api.writePublish(draft.folder, `${JSON.stringify(next, null, 2)}\n`, publishReadme(next))
+      await api.writeSchedule(id, next.profile.name, draft.folder, `${JSON.stringify(next, null, 2)}\n`)
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error))
+      return
+    }
     setSchedules(await api.listSchedules())
     setActiveId(id)
     setFolder(draft.folder)
     setCfg(next)
     setRepoInput(next.site.repoUrl ?? '')
     setPublishResult(null)
+    setPublishLog([])
+    setPublishedOnce(false)
     setMode('edit')
     setStatus(t(uiLang(settings.language), 'created'))
   }
@@ -176,31 +220,110 @@ export default function App() {
       setStatus(L('pickFolderFirst'))
       return
     }
-    const pages = pagesFromRepoUrl(repoInput)
+    if (!profile?.login) {
+      setStatus(L('githubNeedLogin'))
+      void startGithubLogin()
+      return
+    }
+    const pages = pagesFromRepoUrl(repoInput || profile.repo_url || '')
     if (!pages) {
       setStatus(L('needRepo'))
       return
     }
     setPublishBusy(true)
+    setPublishLog([])
     setStatus(L('preparing'))
     try {
       const next = cloneConfig(cfg)
+      const configOnly = Boolean(profile?.schedule_ready)
+      const storagePrefix = next.site.storagePrefix
+      const uidHost = next.site.uidHost
       applyHiddenPages(next, pages.repoUrl, next.profile.name)
       next.site.repoUrl = pages.repoUrl
       next.site.siteUrl = pages.siteUrl
       next.site.basePath = pages.basePath
+      if (configOnly) {
+        next.site.storagePrefix = storagePrefix
+        next.site.uidHost = uidHost
+      }
       if (githubToken.trim()) await api.saveGithubToken(githubToken.trim())
-      await saveCurrent(next, folder, activeId)
-      await api.prepareSite(folder, siteFiles(next))
-      const result = await api.publishGithub(folder, pages.owner, pages.repo, githubToken.trim() || undefined)
+      const json = `${JSON.stringify(next, null, 2)}\n`
+      await api.writeSchedule(activeId!, next.profile.name || 'Schedule', folder, json)
+      if (configOnly) {
+        setPublishLog(['Обновляю только конфиг. Остальные файлы сайта не трогаю.'])
+      } else {
+        await api.writePublish(folder, json, publishReadme(next))
+        await api.prepareSite(folder, siteFiles(next))
+      }
+      const result = await api.publishGithub(
+        folder,
+        pages.owner,
+        pages.repo,
+        githubToken.trim() || undefined,
+        configOnly,
+        json,
+      )
       setCfg(next)
       setPublishResult(result)
+      setPublishedOnce(true)
       setStatus(result.note)
+      setPublishLog((lines) => [...lines, result.note])
+      void loadProfile()
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error))
+      const message = error instanceof Error ? error.message : String(error)
+      setStatus(message)
+      setPublishLog((lines) => [...lines, message])
     } finally {
       setPublishBusy(false)
     }
+  }
+
+  async function startGithubLogin() {
+    setLoginOpen(true)
+    setLoginCode(null)
+    setLoginManual(false)
+    try {
+      const started = await api.githubLoginStart()
+      if (started.state === 'manual') {
+        setLoginManual(true)
+        return
+      }
+      setLoginCode(started.code)
+      let openedDevice = false
+      if (started.code) {
+        openedDevice = true
+        void api.openUrl('https://github.com/login/device')
+      }
+      for (let i = 0; i < 90; i += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000))
+        const status = await api.githubLoginStatus()
+        if (status.code) {
+          setLoginCode(status.code)
+          if (!openedDevice) {
+            openedDevice = true
+            void api.openUrl('https://github.com/login/device')
+          }
+        }
+        if (status.state === 'ready') {
+          const next = await loadProfile()
+          setLoginOpen(false)
+          setStatus(next?.login ? `${L('githubSignedIn')}: ${next.login}` : L('githubSignedIn'))
+          return
+        }
+        if (status.state === 'error') {
+          setStatus(status.error || L('githubLoginTitle'))
+          return
+        }
+      }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  async function signOutGithub() {
+    await api.githubLogout()
+    setProfile(null)
+    setStatus('')
   }
 
   async function saveSettings(next: LauncherSettings) {
@@ -209,7 +332,40 @@ export default function App() {
     await api.writeSettings(next)
   }
 
+  async function downloadExisting() {
+    if (!profile?.login || !profile.schedule_ready) {
+      setStatus(L('githubNeedLogin'))
+      return
+    }
+    const picked = await api.pickFolder()
+    if (!picked) return
+    setStatus(L('downloadingCalendar'))
+    try {
+      const json = await api.cloneSchedule(picked, profile.login, 'schedule')
+      const next = JSON.parse(json) as CalendarConfig
+      next.profile.timezoneLabel = timezoneLabel(next.profile.timezone)
+      const id = `s${Date.now()}`
+      await api.writeSchedule(id, next.profile.name || 'Schedule', picked, json)
+      setSchedules(await api.listSchedules())
+      setActiveId(id)
+      setFolder(picked)
+      setCfg(next)
+      setRepoInput(next.site.repoUrl ?? profile.repo_url ?? '')
+      setPublishResult(null)
+      setPublishLog([])
+      setPublishedOnce(true)
+      setMode('edit')
+      setStatus(L('downloadedCalendar'))
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error))
+    }
+  }
+
   function startWizard() {
+    if (profile?.schedule_ready) {
+      void downloadExisting()
+      return
+    }
     setDraft(draftFromBlank())
     setStep(0)
     setStatus('')
@@ -245,6 +401,23 @@ export default function App() {
           >
             {L('launcherSettings')}
           </button>
+        </div>
+        <div className="profile-chip">
+          {profile?.login ? (
+            <>
+              {profile.avatar_url ? <img src={profile.avatar_url} alt="" width={28} height={28} /> : null}
+              <button className="linkish" onClick={() => void api.openUrl(`https://github.com/${profile.login}`)}>
+                {profile.name || profile.login}
+              </button>
+              <button className="btn ghost" onClick={() => void signOutGithub()}>
+                {L('githubSignOut')}
+              </button>
+            </>
+          ) : (
+            <button className="btn" onClick={() => void startGithubLogin()}>
+              {L('githubSignIn')}
+            </button>
+          )}
         </div>
       </header>
 
@@ -531,25 +704,78 @@ export default function App() {
                 <h3>{L('publishTitle')}</h3>
                 <p className="muted">{L('publishHint')}</p>
                 <label className="field">
+                  {L('publishFolder')}
+                  <input value={folder} readOnly />
+                </label>
+                <button
+                  className="btn ghost"
+                  onClick={() =>
+                    void api.pickFolder().then(async (next) => {
+                      if (!next) return
+                      if (profile?.schedule_ready && profile.login) {
+                        setStatus(L('downloadingCalendar'))
+                        try {
+                          const json = await api.cloneSchedule(next, profile.login, 'schedule')
+                          const downloaded = JSON.parse(json) as CalendarConfig
+                          downloaded.profile.timezoneLabel = timezoneLabel(downloaded.profile.timezone)
+                          setCfg(downloaded)
+                          setFolder(next)
+                          if (activeId) await api.writeSchedule(activeId, downloaded.profile.name || 'Schedule', next, json)
+                          setStatus(L('downloadedCalendar'))
+                        } catch (error) {
+                          setStatus(error instanceof Error ? error.message : String(error))
+                        }
+                        return
+                      }
+                      setFolder(next)
+                    })
+                  }
+                >
+                  {L('pickOtherFolder')}
+                </button>
+                {profile?.login ? (
+                  <div className="profile-card">
+                    {profile.avatar_url ? <img src={profile.avatar_url} alt="" width={40} height={40} /> : null}
+                    <div>
+                      <strong>{profile.name || profile.login}</strong>
+                      <p className="muted">@{profile.login}</p>
+                      <p className="muted">{profile.schedule_ready ? L('githubScheduleFound') : L('githubScheduleMissing')}</p>
+                      {profile.repo_url ? (
+                        <button className="linkish" onClick={() => void api.openUrl(profile.repo_url!)}>
+                          {profile.repo_url}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="muted">{L('githubNeedLogin')}</p>
+                )}
+                <label className="field">
                   {L('githubRepo')}
                   <input
                     value={repoInput}
                     onChange={(e) => setRepoInput(e.target.value)}
-                    placeholder="https://github.com/you/my-schedule"
+                    placeholder={profile?.repo_url || 'https://github.com/you/schedule'}
                   />
                 </label>
-                <label className="field">
-                  {L('githubToken')}
-                  <input
-                    type="password"
-                    value={githubToken}
-                    onChange={(e) => setGithubToken(e.target.value)}
-                    placeholder="ghp_..."
-                  />
-                </label>
-                <button className="btn" disabled={publishBusy || issues.length > 0} onClick={() => void publishCurrent()}>
-                  {publishBusy ? L('publishing') : L('publish')}
+                <button className="btn ghost" onClick={() => void startGithubLogin()}>
+                  {profile?.login ? L('githubProfile') : L('githubSignIn')}
                 </button>
+                <button className="btn" disabled={publishBusy || issues.length > 0} onClick={() => void publishCurrent()}>
+                  {publishBusy
+                    ? L('publishing')
+                    : publishedOnce || publishResult || profile?.schedule_ready
+                      ? L('updateGithub')
+                      : L('publish')}
+                </button>
+                {publishLog.length ? (
+                  <div className="publish-log">
+                    <strong>{L('publishLog')}</strong>
+                    {publishLog.map((line, index) => (
+                      <p key={`${index}-${line}`}>{line}</p>
+                    ))}
+                  </div>
+                ) : null}
                 {publishResult ? (
                   <div className="publish-result">
                     <p>{publishResult.note}</p>
@@ -587,8 +813,10 @@ export default function App() {
               <img src={logo} alt="" width={72} height={72} />
               <h1>{L('createOwn')}</h1>
               <p>{L('createOwnHint')}</p>
+              <GithubGate profile={profile} lang={lang} onSignIn={() => void startGithubLogin()} onOpen={(url) => void api.openUrl(url)} />
+              {profile?.schedule_ready ? <p className="muted">{L('downloadCalendarHint')}</p> : null}
               <button className="btn" onClick={startWizard}>
-                {L('createOwn')}
+                {profile?.schedule_ready ? L('downloadCalendar') : L('createOwn')}
               </button>
             </div>
           </div>
@@ -597,9 +825,10 @@ export default function App() {
             <div className="library-head">
               <h1>{L('mySchedules')}</h1>
               <button className="btn" onClick={startWizard}>
-                {L('createSchedule')}
+                {profile?.schedule_ready ? L('downloadCalendar') : L('createSchedule')}
               </button>
             </div>
+            <GithubGate profile={profile} lang={lang} onSignIn={() => void startGithubLogin()} onOpen={(url) => void api.openUrl(url)} />
             <p className="muted library-lead">{L('libraryLead')}</p>
             {update?.newer ? <div className="banner">{L('newerAvailable')} {formatVersion(update.latest)}. {L('updateBanner')}</div> : null}
             <div className="library-grid">
@@ -629,6 +858,86 @@ export default function App() {
           </div>
         )}
       </main>
+      {loginOpen ? (
+        <div className="login-modal">
+          <div className="login-card">
+            <h2>{L('githubLoginTitle')}</h2>
+            <p className="muted">{loginManual ? L('githubManualHint') : L('githubLoginHint')}</p>
+            {loginCode ? (
+              <p>
+                {L('githubLoginCode')}: <strong>{loginCode}</strong>
+              </p>
+            ) : null}
+            {loginManual ? (
+              <>
+                <button className="btn" onClick={() => void api.openUrl('https://github.com/settings/tokens/new?scopes=repo&description=schedule')}>
+                  {L('githubOpenToken')}
+                </button>
+                <label className="field">
+                  {L('githubToken')}
+                  <input type="password" value={githubToken} onChange={(e) => setGithubToken(e.target.value)} placeholder="ghp_..." />
+                </label>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    if (!githubToken.trim()) return
+                    void api.saveGithubToken(githubToken.trim()).then(() => loadProfile()).then(() => {
+                      setLoginOpen(false)
+                    })
+                  }}
+                >
+                  {L('save')}
+                </button>
+              </>
+            ) : null}
+            <button className="btn ghost" onClick={() => setLoginOpen(false)}>
+              {L('back')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function GithubGate({
+  profile,
+  lang,
+  onSignIn,
+  onOpen,
+}: {
+  profile: GithubProfile | null
+  lang: UiLang
+  onSignIn: () => void
+  onOpen: (url: string) => void
+}) {
+  const L = (key: UiKey) => t(lang, key)
+  if (!profile?.login) {
+    return (
+      <div className="profile-card home-profile">
+        <div>
+          <strong>{L('githubProfile')}</strong>
+          <p className="muted">{L('githubNeedLogin')}</p>
+          <button className="btn" onClick={onSignIn}>
+            {L('githubSignIn')}
+          </button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="profile-card home-profile">
+      {profile.avatar_url ? <img src={profile.avatar_url} alt="" width={48} height={48} /> : null}
+      <div>
+        <strong>{profile.name || profile.login}</strong>
+        <p className="muted">@{profile.login}</p>
+        <p className="muted">{profile.schedule_ready ? L('githubScheduleFound') : L('githubScheduleMissing')}</p>
+        {profile.repo_url ? (
+          <button className="linkish" onClick={() => onOpen(profile.repo_url!)}>
+            {profile.repo_url}
+          </button>
+        ) : null}
+      </div>
     </div>
   )
 }

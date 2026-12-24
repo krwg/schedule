@@ -24,6 +24,13 @@
     "allow-github-ready",
     "allow-save-github-token",
     "allow-prepare-site",
-    "allow-publish-github"
+    "allow-publish-github",
+    "allow-clone-schedule",
+    "allow-github-account",
+    "allow-github-profile",
+    "allow-github-logout",
+    "allow-github-login-start",
+    "allow-github-login-status",
+    "core:event:default"
   ]
 }

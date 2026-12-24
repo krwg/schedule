@@ -1,6 +1,6 @@
 # calendar.config.json
 
-This is the only file a fork needs to edit. The live site of this repository keeps the personal values below so [krwg.github.io/schedule](https://krwg.github.io/schedule/) stays the same calendar. The ordinary way to write this file is the portable launcher [1.3.0] from [krwg/schedule releases](https://github.com/krwg/schedule/releases).
+This is the only file a fork needs to edit. The live site of this repository keeps the personal values below so [krwg.github.io/schedule](https://krwg.github.io/schedule/) stays the same calendar. The ordinary way to write this file is the portable launcher [1.3.1] from [krwg/schedule releases](https://github.com/krwg/schedule/releases).
 
 Copy-and-fill walkthrough: [GUIDE.md](./GUIDE.md) · [GUIDE.ru.md](./GUIDE.ru.md).
 

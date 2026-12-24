@@ -63,10 +63,18 @@ jobs:
           mkdir -p staged
           cp "${{ matrix.binary }}" "staged/${{ matrix.artifact }}"
           chmod +x "staged/${{ matrix.artifact }}" || true
+          if [ "${{ matrix.artifact }}" = "schedule-macos" ]; then
+            cp "${{ matrix.binary }}" staged/schedule-macos-intel
+            chmod +x staged/schedule-macos-intel
+          fi
+          if [ "${{ matrix.artifact }}" = "schedule-linux-x64" ]; then
+            sudo apt-get update && sudo apt-get install -y rpm zstd
+            bash launcher/scripts/pack-linux.sh "${{ matrix.binary }}" staged
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: staged/${{ matrix.artifact }}
+          path: staged/
           if-no-files-found: error
 
   release:
@@ -91,6 +99,11 @@ jobs:
           test -f dist/schedule-linux-x64
           test -f dist/schedule-macos-arm64
           test -f dist/schedule-macos
+          test -f dist/schedule-macos-intel
+          version="$(node -p "require('./launcher/package.json').version")"
+          test -f "dist/schedule_${version}_amd64.deb"
+          test -f "dist/schedule-${version}-1.x86_64.rpm"
+          test -f "dist/schedule-${version}-1-x86_64.pkg.tar.zst"
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
@@ -100,7 +113,11 @@ jobs:
             dist/schedule-windows-x64.exe
             dist/schedule-windows-x86.exe
             dist/schedule-linux-x64
+            dist/schedule_*_amd64.deb
+            dist/schedule-*-1.x86_64.rpm
+            dist/schedule-*-1-x86_64.pkg.tar.zst
             dist/schedule-macos-arm64
+            dist/schedule-macos-intel
             dist/schedule-macos
           fail_on_unmatched_files: true
           draft: false

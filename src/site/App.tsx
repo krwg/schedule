@@ -418,10 +418,10 @@ export function CalendarApp({
                   <li>
                     {season ? (
                       <span className="dot snow">
-                        <SeasonMark size={12} color="#d46a8a" />
+                        <SeasonMark size={12} color="var(--danger)" />
                       </span>
                     ) : (
-                      <span className="dot" style={{ background: '#d46a8a' }} />
+                      <span className="dot" style={{ background: 'var(--danger)' }} />
                     )}
                     {t('sick')}
                   </li>
@@ -430,10 +430,10 @@ export function CalendarApp({
                   <li>
                     {season ? (
                       <span className="dot snow">
-                        <SeasonMark size={12} color="#3d9a78" />
+                        <SeasonMark size={12} color="var(--danger)" />
                       </span>
                     ) : (
-                      <span className="dot" style={{ background: '#3d9a78' }} />
+                      <span className="dot" style={{ background: 'var(--danger)' }} />
                     )}
                     {t('vacation')}
                   </li>

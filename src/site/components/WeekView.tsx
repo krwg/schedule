@@ -96,26 +96,21 @@ export function WeekView({
               ) : null}
             </span>
             <span className="meta">{meta}</span>
-            {dutyStart ? (
+            {absencesByDate?.get(ymd) ? (
+              season ? (
+                <span className="event-dots">
+                  <SeasonMark size={12} color="var(--danger)" />
+                </span>
+              ) : (
+                <span className="absence-pill" aria-hidden />
+              )
+            ) : dutyStart ? (
               season ? (
                 <span className="event-dots">
                   <SeasonMark size={12} color="var(--duty)" />
                 </span>
               ) : (
                 <span className="duty-pill" aria-hidden />
-              )
-            ) : null}
-            {absencesByDate?.get(ymd) ? (
-              season ? (
-                <span className="event-dots">
-                  <SeasonMark size={12} color={absencesByDate.get(ymd)?.kind === 'sick' ? '#d46a8a' : '#3d9a78'} />
-                </span>
-              ) : (
-                <span
-                  className="absence-pill"
-                  style={{ background: absencesByDate.get(ymd)?.kind === 'sick' ? '#d46a8a' : '#3d9a78' }}
-                  aria-hidden
-                />
               )
             ) : null}
             {dayEvents.length ? (

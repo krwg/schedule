@@ -1098,6 +1098,14 @@ html[data-theme='dark'] .day-cell:hover { filter: brightness(1.08); }
   background: var(--duty);
 }
 
+.absence-pill {
+  background: var(--danger);
+}
+
+.work-mark.absence-mark {
+  color: var(--danger);
+}
+
 .duty-snow {
   color: var(--duty);
 }
@@ -1670,20 +1678,12 @@ html[data-theme='dark'] .day-cell.is-duty-spill .cell-meta {
   .ambient-season { display: none; }
 }
 
-.day-cell.is-sick,
-.week-card.is-sick,
-.day-summary.is-sick {
-  background-image: linear-gradient(
-    color-mix(in srgb, #d46a8a 34%, transparent),
-    color-mix(in srgb, #d46a8a 34%, transparent)
-  );
+.day-cell.is-absence,
+.week-card.is-absence,
+.day-summary.is-absence {
+  opacity: 0.48;
 }
 
-.day-cell.is-vacation,
-.week-card.is-vacation,
-.day-summary.is-vacation {
-  background-image: linear-gradient(
-    color-mix(in srgb, #3d9a78 34%, transparent),
-    color-mix(in srgb, #3d9a78 34%, transparent)
-  );
+.day-cell.is-outside.is-absence {
+  opacity: 0.32;
 }

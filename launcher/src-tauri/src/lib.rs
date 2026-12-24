@@ -1,11 +1,14 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use tauri::Manager;
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::{Emitter, Manager};
 
-const APP_VERSION: &str = "1.3.0";
+const APP_VERSION: &str = "1.3.1";
 const RELEASES_URL: &str = "https://api.github.com/repos/krwg/schedule/releases/latest";
 const RELEASES_PAGE: &str = "https://github.com/krwg/schedule/releases";
 
@@ -181,7 +184,8 @@ fn delete_schedule(id: String) -> Result<(), String> {
 
 #[tauri::command]
 fn write_publish(folder: String, config: String, readme: String) -> Result<(), String> {
-    let root = PathBuf::from(folder);
+    let root = PathBuf::from(&folder);
+    assert_publish_folder(&root, None)?;
     fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     fs::write(root.join("calendar.config.json"), config).map_err(|e| e.to_string())?;
     fs::write(root.join("PUBLISH.md"), readme).map_err(|e| e.to_string())?;
@@ -216,10 +220,9 @@ fn write_settings(settings: LauncherSettings) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-fn check_updates() -> Result<UpdateInfo, String> {
+fn check_updates_blocking() -> Result<UpdateInfo, String> {
     let client = reqwest::blocking::Client::builder()
-        .user_agent("schedule-launcher/1.3.0")
+        .user_agent("schedule-launcher/1.3.1")
         .build()
         .map_err(|e| e.to_string())?;
     let response = client.get(RELEASES_URL).send().map_err(|e| e.to_string())?;
@@ -228,7 +231,7 @@ fn check_updates() -> Result<UpdateInfo, String> {
             current: APP_VERSION.into(),
             latest: APP_VERSION.into(),
             newer: false,
-            notes: "Релиз 1.3.0 ещё не опубликован на GitHub. Показаны локальные заметки.".into(),
+            notes: "Релиз 1.3.1 ещё не опубликован на GitHub. Показаны локальные заметки.".into(),
             url: RELEASES_PAGE.into(),
         });
     }
@@ -253,11 +256,18 @@ fn check_updates() -> Result<UpdateInfo, String> {
         .to_string();
     Ok(UpdateInfo {
         current: APP_VERSION.into(),
-        newer: latest != APP_VERSION,
+        newer: version_newer(&latest, APP_VERSION),
         latest,
         notes,
         url,
     })
+}
+
+#[tauri::command]
+async fn check_updates() -> Result<UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(check_updates_blocking)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -295,6 +305,16 @@ fn app_version() -> String {
     APP_VERSION.into()
 }
 
+fn version_newer(latest: &str, current: &str) -> bool {
+    let parts = |value: &str| {
+        value
+            .split('.')
+            .map(|part| part.parse::<u32>().unwrap_or(0))
+            .collect::<Vec<_>>()
+    };
+    parts(latest) > parts(current)
+}
+
 fn update_asset_name() -> &'static str {
     #[cfg(all(windows, target_arch = "x86_64"))]
     {
@@ -322,10 +342,9 @@ fn update_asset_name() -> &'static str {
     }
 }
 
-#[tauri::command]
-fn install_update() -> Result<String, String> {
+fn install_update_blocking() -> Result<String, String> {
     let client = reqwest::blocking::Client::builder()
-        .user_agent("schedule-launcher/1.3.0")
+        .user_agent("schedule-launcher/1.3.1")
         .build()
         .map_err(|e| e.to_string())?;
     let response = client.get(RELEASES_URL).send().map_err(|e| e.to_string())?;
@@ -340,7 +359,7 @@ fn install_update() -> Result<String, String> {
         .trim_start_matches('v')
         .trim_start_matches('[')
         .trim_end_matches(']');
-    if latest == APP_VERSION {
+    if !version_newer(latest, APP_VERSION) {
         return Ok(format!("Установлена актуальная версия [{}].", APP_VERSION));
     }
     let wanted = update_asset_name();
@@ -368,14 +387,16 @@ fn install_update() -> Result<String, String> {
     fs::write(&staged, &bytes).map_err(|e| e.to_string())?;
     #[cfg(windows)]
     {
+        let script_path = exe.with_extension("update.cmd");
         let script = format!(
-            "ping 127.0.0.1 -n 3 > nul & move /Y \"{}\" \"{}\" & start \"\" \"{}\"",
+            "@echo off\r\nping 127.0.0.1 -n 3 > nul\r\nmove /Y \"{}\" \"{}\"\r\nstart \"\" \"{}\"\r\n",
             staged.display(),
             exe.display(),
             exe.display()
         );
+        fs::write(&script_path, script).map_err(|e| e.to_string())?;
         Command::new("cmd")
-            .args(["/C", &script])
+            .args(["/C", &script_path.display().to_string()])
             .spawn()
             .map_err(|e| e.to_string())?;
         std::process::exit(0);
@@ -392,6 +413,13 @@ fn install_update() -> Result<String, String> {
         }
         return Ok(format!("Обновлено до [{}]. Перезапустите лаунчер.", latest));
     }
+}
+
+#[tauri::command]
+async fn install_update() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(install_update_blocking)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize)]
@@ -420,12 +448,60 @@ fn command_ok(program: &str, args: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
+fn credential_token() -> Option<String> {
+    let mut child = Command::new("git")
+        .args(["credential", "fill"])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GCM_INTERACTIVE", "never")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(b"protocol=https\nhost=github.com\n\n");
+    }
+    let started = Instant::now();
+    loop {
+        if child.try_wait().ok()?.is_some() {
+            let mut stdout = String::new();
+            if let Some(mut out) = child.stdout.take() {
+                let _ = std::io::Read::read_to_string(&mut out, &mut stdout);
+            }
+            return stdout.lines().find_map(|line| {
+                line.strip_prefix("password=")
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+            });
+        }
+        if started.elapsed() > Duration::from_secs(8) {
+            let _ = child.kill();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn signed_out_path() -> PathBuf {
+    data_root().join("github.signed-out")
+}
+
+fn clear_signed_out() {
+    if signed_out_path().exists() {
+        let _ = fs::remove_file(signed_out_path());
+    }
+}
+
 fn resolve_token(explicit: Option<String>) -> Result<String, String> {
     if let Some(token) = explicit {
         let clean = token.trim().to_string();
         if !clean.is_empty() {
             return Ok(clean);
         }
+    }
+    if signed_out_path().exists() {
+        return Err("Нужен вход в GitHub. Нажмите «Войти через GitHub».".into());
     }
     if token_path().exists() {
         let stored = fs::read_to_string(token_path()).unwrap_or_default().trim().to_string();
@@ -441,32 +517,255 @@ fn resolve_token(explicit: Option<String>) -> Result<String, String> {
             }
         }
     }
-    Err("Нужен доступ к GitHub. Выполните gh auth login или вставьте токен с правом repo.".into())
+    if let Some(token) = credential_token() {
+        return Ok(token);
+    }
+    Err("Нужен вход в GitHub. Нажмите «Войти через GitHub».".into())
+}
+
+fn b64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    let mut i = 0;
+    while i < input.len() {
+        let b0 = input[i];
+        let b1 = if i + 1 < input.len() { input[i + 1] } else { 0 };
+        let b2 = if i + 2 < input.len() { input[i + 2] } else { 0 };
+        out.push(TABLE[(b0 >> 2) as usize] as char);
+        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        if i + 1 < input.len() {
+            out.push(TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if i + 2 < input.len() {
+            out.push(TABLE[(b2 & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        i += 3;
+    }
+    out
+}
+
+fn git_basic_header(token: &str) -> String {
+    let encoded = b64_encode(format!("x-access-token:{token}").as_bytes());
+    format!("http.extraHeader=AUTHORIZATION: basic {encoded}")
+}
+
+fn apply_git_auth(cmd: &mut Command, token: &str) {
+    cmd.arg("-c").arg("credential.helper=");
+    cmd.arg("-c").arg(git_basic_header(token));
 }
 
 fn redact(text: &str, token: &str) -> String {
     if token.is_empty() {
-        text.to_string()
-    } else {
-        text.replace(token, "***")
+        return text.to_string();
     }
+    let encoded = b64_encode(format!("x-access-token:{token}").as_bytes());
+    text.replace(token, "***").replace(&encoded, "***")
+}
+
+fn write_denied(err: &str) -> bool {
+    let lower = err.to_lowercase();
+    lower.contains("403")
+        || lower.contains("401")
+        || lower.contains("permission")
+        || lower.contains("denied")
+        || lower.contains("not accessible")
+        || lower.contains("could not read username")
+        || lower.contains("authentication failed")
+}
+
+fn push_denied_message() -> String {
+    "GitHub не разрешил запись в репозиторий. Выйдите и войдите снова или вставьте токен с правом записи файлов.".into()
+}
+
+fn git_tokens(primary: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut push = |token: String| {
+        let clean = token.trim().to_string();
+        if !clean.is_empty() && !tokens.iter().any(|item| item == &clean) {
+            tokens.push(clean);
+        }
+    };
+    push(primary.to_string());
+    if let Ok(out) = Command::new("gh").args(["auth", "token"]).output() {
+        if out.status.success() {
+            push(String::from_utf8_lossy(&out.stdout).to_string());
+        }
+    }
+    if let Some(token) = credential_token() {
+        push(token);
+    }
+    tokens
 }
 
 fn run_git(folder: &Path, args: &[&str], token: Option<&str>) -> Result<String, String> {
     let mut cmd = Command::new("git");
     cmd.current_dir(folder);
+    cmd.env("GIT_TERMINAL_PROMPT", "0");
+    cmd.env("GCM_INTERACTIVE", "never");
+    cmd.env("GIT_ASKPASS", "");
     if let Some(token) = token {
-        cmd.arg("-c").arg(format!("http.extraHeader=AUTHORIZATION: bearer {token}"));
+        apply_git_auth(&mut cmd, token);
     }
     cmd.args(args);
-    let out = cmd.output().map_err(|e| format!("git не найден: {e}"))?;
-    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    if out.status.success() {
-        Ok(stdout)
-    } else {
-        Err(redact(&format!("{stdout}{stderr}"), token.unwrap_or("")))
+    cmd.stdout(Stdio::piped());
+    cmd.stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("git не найден: {e}"))?;
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let out_thread = std::thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(mut pipe) = stdout {
+            let _ = std::io::Read::read_to_string(&mut pipe, &mut text);
+        }
+        text
+    });
+    let err_thread = std::thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(mut pipe) = stderr {
+            let _ = std::io::Read::read_to_string(&mut pipe, &mut text);
+        }
+        text
+    });
+    let started = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            let stdout = out_thread.join().unwrap_or_default();
+            let stderr = err_thread.join().unwrap_or_default();
+            if status.success() {
+                return Ok(stdout);
+            }
+            return Err(redact(&format!("{stdout}{stderr}"), token.unwrap_or("")));
+        }
+        if started.elapsed() > Duration::from_secs(90) {
+            let _ = child.kill();
+            let _ = out_thread.join();
+            let _ = err_thread.join();
+            return Err("Git не ответил за 90 секунд и был остановлен.".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+fn run_git_auth(folder: &Path, args: &[&str], token: &mut String) -> Result<String, String> {
+    let mut last = String::new();
+    for candidate in git_tokens(token) {
+        match run_git(folder, args, Some(&candidate)) {
+            Ok(out) => {
+                if candidate != *token {
+                    let _ = fs::write(token_path(), &candidate);
+                    *token = candidate;
+                }
+                return Ok(out);
+            }
+            Err(err) => {
+                last = err;
+                if !write_denied(&last) {
+                    return Err(last);
+                }
+            }
+        }
+    }
+    if last.trim().is_empty() {
+        Err(push_denied_message())
+    } else {
+        Err(format!("{}\n{}", push_denied_message(), last.trim()))
+    }
+}
+
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+}
+
+fn same_path(left: &Path, right: &Path) -> bool {
+    let a = fs::canonicalize(left).unwrap_or_else(|_| left.to_path_buf());
+    let b = fs::canonicalize(right).unwrap_or_else(|_| right.to_path_buf());
+    a == b
+}
+
+fn assert_publish_folder(folder: &Path, target: Option<(&str, &str)>) -> Result<(), String> {
+    if folder.as_os_str().is_empty() {
+        return Err("Сначала выберите пустую папку для файлов сайта.".into());
+    }
+    if folder.parent().is_none() {
+        return Err("Нельзя публиковать из корня диска. Выберите пустую папку.".into());
+    }
+    if let Some(home) = home_dir() {
+        let blocked = [
+            home.clone(),
+            home.join("Documents"),
+            home.join("Desktop"),
+            home.join("Downloads"),
+            home.join("Документы"),
+            home.join("Рабочий стол"),
+            home.join("Загрузки"),
+        ];
+        if blocked.iter().any(|path| same_path(folder, path)) {
+            return Err("Эта папка общая. Выберите пустую папку только для файлов сайта.".into());
+        }
+    }
+    if folder.exists() {
+        let allowed = [
+            ".git",
+            ".nojekyll",
+            "assets",
+            "desktop.ini",
+            "Thumbs.db",
+            "index.html",
+            "calendar.config.json",
+            "README.md",
+            "PUBLISH.md",
+            "avatar.jpg",
+            "favicon.svg",
+            "favicon-light.svg",
+            "favicon-dark.svg",
+            "apple-touch-icon.jpg",
+            "icon-192.png",
+            "icon-512.png",
+            "og.jpg",
+            "og-card.jpg",
+            "og-snippet.html",
+            "manifest.webmanifest",
+            "status.json",
+            "status.schema.json",
+            "shifts.ics",
+            "shifts.ics.meta.json",
+            "sw.js",
+            "setup.html",
+        ];
+        for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !allowed.iter().any(|item| *item == name) {
+                return Err(format!(
+                    "В папке есть посторонний файл «{name}». Выберите пустую папку только для сайта."
+                ));
+            }
+        }
+    }
+    if folder.join(".git").exists() {
+        if let Ok(remote) = run_git(folder, &["remote", "get-url", "origin"], None) {
+            let remote = remote.trim().trim_end_matches(".git").to_lowercase();
+            if let Some((owner, repo)) = target {
+                let expected = format!("github.com/{owner}/{repo}").to_lowercase();
+                if !remote.contains(&expected) {
+                    return Err("В этой папке уже другой git-репозиторий. Выберите пустую папку.".into());
+                }
+            } else if !remote.contains("github.com/") {
+                return Err("В этой папке уже другой git-репозиторий. Выберите пустую папку.".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn publish_log(app: &tauri::AppHandle, line: &str) {
+    let _ = app.emit("publish-log", line);
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
@@ -557,7 +856,8 @@ fn github_json(
     body: Option<serde_json::Value>,
 ) -> Result<(u16, serde_json::Value), String> {
     let client = reqwest::blocking::Client::builder()
-        .user_agent("schedule-launcher/1.3.0")
+        .user_agent("schedule-launcher/1.3.1")
+        .timeout(Duration::from_secs(30))
         .build()
         .map_err(|e| e.to_string())?;
     let mut request = match method {
@@ -582,11 +882,16 @@ fn github_json(
 }
 
 #[tauri::command]
-fn github_ready() -> GithubReady {
-    GithubReady {
+async fn github_ready() -> GithubReady {
+    tauri::async_runtime::spawn_blocking(|| GithubReady {
         git: command_ok("git", &["--version"]),
         token: resolve_token(None).is_ok(),
-    }
+    })
+    .await
+    .unwrap_or(GithubReady {
+        git: false,
+        token: false,
+    })
 }
 
 #[tauri::command]
@@ -599,39 +904,305 @@ fn save_github_token(token: String) -> Result<(), String> {
         }
         return Ok(());
     }
-    fs::write(token_path(), clean).map_err(|e| e.to_string())
+    fs::write(token_path(), clean).map_err(|e| e.to_string())?;
+    clear_signed_out();
+    Ok(())
 }
 
-#[tauri::command]
-fn prepare_site(
-    app: tauri::AppHandle,
+fn prepare_site_blocking(
+    app: &tauri::AppHandle,
     folder: String,
     files: HashMap<String, String>,
 ) -> Result<(), String> {
     let root = PathBuf::from(&folder);
+    assert_publish_folder(&root, None)?;
+    publish_log(app, "Готовлю файлы сайта.");
     fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-    copy_dir(&site_bundle_dir(&app)?, &root)?;
+    copy_dir(&site_bundle_dir(app)?, &root)?;
     for (name, body) in files {
         if name.contains("..") || name.contains('/') || name.contains('\\') {
             return Err(format!("недопустимое имя файла: {name}"));
         }
         fs::write(root.join(name), body).map_err(|e| e.to_string())?;
     }
+    publish_log(app, "Файлы сайта записаны.");
     Ok(())
 }
 
 #[tauri::command]
-fn publish_github(
+async fn prepare_site(
+    app: tauri::AppHandle,
+    folder: String,
+    files: HashMap<String, String>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || prepare_site_blocking(&app, folder, files))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn clone_repo(folder: &Path, owner: &str, repo: &str, token: &str) -> Result<(), String> {
+    if let Some(parent) = folder.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let mut cmd = Command::new("git");
+    cmd.env("GIT_TERMINAL_PROMPT", "0");
+    cmd.env("GCM_INTERACTIVE", "never");
+    cmd.env("GIT_ASKPASS", "");
+    apply_git_auth(&mut cmd, token);
+    cmd.args([
+        "clone",
+        "--branch",
+        "main",
+        &format!("https://github.com/{owner}/{repo}.git"),
+        &folder.display().to_string(),
+    ]);
+    cmd.stdout(Stdio::piped());
+    cmd.stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("git не найден: {e}"))?;
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let out_thread = std::thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(mut pipe) = stdout {
+            let _ = std::io::Read::read_to_string(&mut pipe, &mut text);
+        }
+        text
+    });
+    let err_thread = std::thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(mut pipe) = stderr {
+            let _ = std::io::Read::read_to_string(&mut pipe, &mut text);
+        }
+        text
+    });
+    let started = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            let stdout = out_thread.join().unwrap_or_default();
+            let stderr = err_thread.join().unwrap_or_default();
+            if status.success() {
+                return Ok(());
+            }
+            return Err(redact(&format!("{stdout}{stderr}"), token));
+        }
+        if started.elapsed() > Duration::from_secs(120) {
+            let _ = child.kill();
+            let _ = out_thread.join();
+            let _ = err_thread.join();
+            return Err("Git не ответил за 120 секунд и был остановлен.".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn remote_matches(folder: &Path, owner: &str, repo: &str) -> bool {
+    run_git(folder, &["remote", "get-url", "origin"], None)
+        .map(|remote| {
+            remote
+                .trim()
+                .trim_end_matches(".git")
+                .to_lowercase()
+                .contains(&format!("github.com/{owner}/{repo}").to_lowercase())
+        })
+        .unwrap_or(false)
+}
+
+fn folder_is_blank(folder: &Path) -> Result<bool, String> {
+    if !folder.exists() {
+        return Ok(true);
+    }
+    Ok(fs::read_dir(folder).map_err(|e| e.to_string())?.next().is_none())
+}
+
+fn assert_clone_folder(folder: &Path, owner: &str, repo: &str) -> Result<(), String> {
+    if folder.as_os_str().is_empty() {
+        return Err("Сначала выберите папку, куда скачать репозиторий.".into());
+    }
+    if folder.parent().is_none() {
+        return Err("Нельзя скачивать репозиторий в корень диска. Выберите пустую папку.".into());
+    }
+    if let Some(home) = home_dir() {
+        let blocked = [
+            home.clone(),
+            home.join("Documents"),
+            home.join("Desktop"),
+            home.join("Downloads"),
+            home.join("Документы"),
+            home.join("Рабочий стол"),
+            home.join("Загрузки"),
+        ];
+        if blocked.iter().any(|path| same_path(folder, path)) {
+            return Err("Эта папка общая. Выберите пустую папку для репозитория.".into());
+        }
+    }
+    if folder.join(".git").exists() {
+        if remote_matches(folder, owner, repo) {
+            return Ok(());
+        }
+        return Err("В этой папке уже другой git-репозиторий. Выберите пустую папку.".into());
+    }
+    if folder_is_blank(folder)? {
+        return Ok(());
+    }
+    Err("Для скачивания нужна пустая папка или уже скачанный репозиторий schedule.".into())
+}
+
+fn sync_user_repo(folder: &Path, token: &mut String) -> Result<(), String> {
+    run_git_auth(folder, &["fetch", "origin", "main"], token)?;
+    if run_git(folder, &["merge-base", "--is-ancestor", "origin/main", "HEAD"], None).is_ok() {
+        return Ok(());
+    }
+    if run_git(folder, &["merge", "--ff-only", "origin/main"], None).is_ok() {
+        return Ok(());
+    }
+    Err("Локальная папка отстаёт от GitHub, и быстрое обновление не прошло. Выберите пустую папку и скачайте репозиторий заново.".into())
+}
+
+fn ensure_user_repo(
+    app: &tauri::AppHandle,
+    folder: &Path,
+    owner: &str,
+    repo: &str,
+    token: &mut String,
+) -> Result<(), String> {
+    assert_clone_folder(folder, owner, repo)?;
+    if !folder.join(".git").exists() {
+        publish_log(app, "Скачиваю репозиторий schedule в выбранную папку.");
+        clone_repo(folder, owner, repo, token)?;
+    }
+    publish_log(app, "Сверяю main на GitHub.");
+    sync_user_repo(folder, token)?;
+    if !folder.join("calendar.config.json").exists() {
+        return Err("В скачанном репозитории нет calendar.config.json.".into());
+    }
+    Ok(())
+}
+
+fn clone_schedule_blocking(app: &tauri::AppHandle, folder: String, owner: String, repo: String) -> Result<String, String> {
+    if !command_ok("git", &["--version"]) {
+        return Err("Для скачивания нужен Git.".into());
+    }
+    let mut token = resolve_token(None)?;
+    let root = PathBuf::from(&folder);
+    ensure_user_repo(app, &root, &owner, &repo, &mut token)?;
+    fs::read_to_string(root.join("calendar.config.json")).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn clone_schedule(app: tauri::AppHandle, folder: String, owner: String, repo: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || clone_schedule_blocking(&app, folder, owner, repo))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn update_config_blocking(
+    app: &tauri::AppHandle,
     folder: String,
     owner: String,
     repo: String,
     token: Option<String>,
+    config: String,
 ) -> Result<PublishResult, String> {
+    publish_log(app, "Обновляю только calendar.config.json.");
     if !command_ok("git", &["--version"]) {
         return Err("Для публикации нужен Git.".into());
     }
-    let token = resolve_token(token)?;
+    let mut token = resolve_token(token)?;
     let root = PathBuf::from(&folder);
+    let (user_status, user) = github_json(&token, "GET", "https://api.github.com/user", None)?;
+    if user_status >= 300 {
+        return Err("GitHub не принял токен.".into());
+    }
+    let login = user
+        .get("login")
+        .and_then(|v| v.as_str())
+        .unwrap_or(owner.as_str())
+        .to_string();
+    let owner = if owner.trim().is_empty() { login.clone() } else { owner };
+    let config_api = format!("https://api.github.com/repos/{owner}/{repo}/contents/calendar.config.json");
+    let (config_status, _) = github_json(&token, "GET", &config_api, None)?;
+    if config_status == 404 {
+        return Err("На GitHub ещё нет опубликованного календаря. Сначала выполните публикацию.".into());
+    }
+    if config_status >= 300 {
+        return Err("Не удалось прочитать конфиг на GitHub.".into());
+    }
+    ensure_user_repo(app, &root, &owner, &repo, &mut token)?;
+    fs::write(root.join("calendar.config.json"), &config).map_err(|e| e.to_string())?;
+    run_git(&root, &["add", "--", "calendar.config.json"], None)?;
+    let status = run_git(&root, &["status", "--porcelain", "--", "calendar.config.json"], None)?;
+    if status.trim().is_empty() {
+        publish_log(app, "Конфиг на GitHub уже совпадает с текущим.");
+    } else {
+        run_git(
+            &root,
+            &[
+                "-c",
+                &format!("user.name={login}"),
+                "-c",
+                &format!("user.email={login}@users.noreply.github.com"),
+                "commit",
+                "-m",
+                "Update schedule config",
+            ],
+            None,
+        )?;
+        publish_log(app, "Коммит только с конфигом создан.");
+        if let Err(err) = run_git_auth(&root, &["push", "origin", "main"], &mut token) {
+            if write_denied(&err) || !err.to_lowercase().contains("rejected") {
+                return Err(err);
+            }
+            publish_log(app, "На GitHub появились новые коммиты, повторяю обновление конфига.");
+            sync_user_repo(&root, &mut token)?;
+            fs::write(root.join("calendar.config.json"), &config).map_err(|e| e.to_string())?;
+            run_git(&root, &["add", "--", "calendar.config.json"], None)?;
+            let again = run_git(&root, &["status", "--porcelain", "--", "calendar.config.json"], None)?;
+            if !again.trim().is_empty() {
+                run_git(
+                    &root,
+                    &[
+                        "-c",
+                        &format!("user.name={login}"),
+                        "-c",
+                        &format!("user.email={login}@users.noreply.github.com"),
+                        "commit",
+                        "-m",
+                        "Update schedule config",
+                    ],
+                    None,
+                )?;
+            }
+            run_git_auth(&root, &["push", "origin", "main"], &mut token)?;
+        }
+        publish_log(app, "Конфиг отправлен на GitHub.");
+    }
+    Ok(PublishResult {
+        repo_url: format!("https://github.com/{owner}/{repo}"),
+        site_url: format!("https://{owner}.github.io/{repo}/"),
+        pages: true,
+        note: "Обновлён только конфиг. Остальные файлы сайта не менялись.".into(),
+    })
+}
+
+fn publish_github_blocking(
+    app: &tauri::AppHandle,
+    folder: String,
+    owner: String,
+    repo: String,
+    token: Option<String>,
+    config_only: bool,
+    config: String,
+) -> Result<PublishResult, String> {
+    if config_only {
+        return update_config_blocking(app, folder, owner, repo, token, config);
+    }
+    publish_log(app, "Проверяю Git и доступ к GitHub.");
+    if !command_ok("git", &["--version"]) {
+        return Err("Для публикации нужен Git.".into());
+    }
+    let mut token = resolve_token(token)?;
+    let root = PathBuf::from(&folder);
+    assert_publish_folder(&root, Some((owner.as_str(), repo.as_str())))?;
     if !root.join("index.html").exists() || !root.join("calendar.config.json").exists() {
         return Err("Сначала подготовьте файлы сайта в выбранной папке.".into());
     }
@@ -645,10 +1216,12 @@ fn publish_github(
         .and_then(|v| v.as_str())
         .unwrap_or(owner.as_str())
         .to_string();
+    publish_log(app, &format!("GitHub принял вход как {login}."));
     let owner = if owner.trim().is_empty() { login.clone() } else { owner };
     let repo_api = format!("https://api.github.com/repos/{owner}/{repo}");
     let (repo_status, _) = github_json(&token, "GET", &repo_api, None)?;
     if repo_status == 404 {
+        publish_log(app, &format!("Создаю репозиторий {owner}/{repo}."));
         let create_url = if owner == login {
             "https://api.github.com/user/repos".to_string()
         } else {
@@ -670,11 +1243,15 @@ fn publish_github(
         }
     } else if repo_status >= 300 {
         return Err("Не удалось открыть репозиторий на GitHub.".into());
+    } else {
+        publish_log(app, &format!("Репозиторий {owner}/{repo} уже есть, обновляю сайт."));
     }
 
     if !root.join(".git").exists() {
+        publish_log(app, "Создаю git в папке сайта.");
         run_git(&root, &["init", "-b", "main"], None)?;
     }
+    publish_log(app, "Собираю изменения конфига и сайта.");
     run_git(&root, &["add", "-A"], None)?;
     let status = run_git(&root, &["status", "--porcelain"], None)?;
     if !status.trim().is_empty() {
@@ -691,22 +1268,75 @@ fn publish_github(
             ],
             None,
         )?;
+        publish_log(app, "Коммит с новым конфигом создан.");
+    } else {
+        publish_log(app, "Новых локальных изменений нет.");
     }
-    let _ = run_git(&root, &["remote", "remove", "origin"], None);
-    run_git(
-        &root,
-        &[
-            "remote",
-            "add",
-            "origin",
-            &format!("https://github.com/{owner}/{repo}.git"),
-        ],
-        None,
-    )?;
+    if run_git(&root, &["remote", "get-url", "origin"], None).is_err() {
+        run_git(
+            &root,
+            &[
+                "remote",
+                "add",
+                "origin",
+                &format!("https://github.com/{owner}/{repo}.git"),
+            ],
+            None,
+        )?;
+    } else {
+        run_git(
+            &root,
+            &[
+                "remote",
+                "set-url",
+                "origin",
+                &format!("https://github.com/{owner}/{repo}.git"),
+            ],
+            None,
+        )?;
+    }
     run_git(&root, &["branch", "-M", "main"], None)?;
-    run_git(&root, &["push", "-u", "origin", "main"], Some(&token))?;
+    publish_log(app, "Отправляю main на GitHub.");
+    if let Err(err) = run_git_auth(&root, &["push", "-u", "origin", "main"], &mut token) {
+        if write_denied(&err) {
+            return Err(err);
+        }
+        publish_log(app, "Обычный пуш не прошёл, сверяю историю на GitHub.");
+        let fetched = run_git_auth(&root, &["fetch", "origin", "main"], &mut token);
+        if fetched.is_ok() {
+            let merged = run_git_auth(
+                &root,
+                &["pull", "--rebase", "--allow-unrelated-histories", "origin", "main"],
+                &mut token,
+            );
+            if merged.is_err() {
+                publish_log(app, "Истории разошлись, объединяю с сохранением файлов сайта.");
+                let _ = run_git(&root, &["rebase", "--abort"], None);
+                run_git(
+                    &root,
+                    &[
+                        "-c",
+                        &format!("user.name={login}"),
+                        "-c",
+                        &format!("user.email={login}@users.noreply.github.com"),
+                        "merge",
+                        "--allow-unrelated-histories",
+                        "-X",
+                        "ours",
+                        "origin/main",
+                    ],
+                    None,
+                )?;
+            }
+            run_git_auth(&root, &["push", "-u", "origin", "main"], &mut token)?;
+        } else {
+            return Err(err);
+        }
+    }
+    publish_log(app, "Пуш завершён.");
 
     let pages_api = format!("{repo_api}/pages");
+    publish_log(app, "Проверяю GitHub Pages.");
     let (pages_status, pages_body) = github_json(&token, "GET", &pages_api, None)?;
     let mut pages = pages_status == 200;
     if pages_status == 404 {
@@ -754,6 +1384,308 @@ fn publish_github(
     })
 }
 
+#[tauri::command]
+async fn publish_github(
+    app: tauri::AppHandle,
+    folder: String,
+    owner: String,
+    repo: String,
+    token: Option<String>,
+    config_only: bool,
+    config: String,
+) -> Result<PublishResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        publish_github_blocking(&app, folder, owner, repo, token, config_only, config)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize, Clone)]
+struct GithubAccount {
+    login: Option<String>,
+    gh: bool,
+}
+
+#[derive(Serialize, Clone)]
+struct GithubProfile {
+    login: Option<String>,
+    name: Option<String>,
+    avatar_url: Option<String>,
+    schedule_exists: bool,
+    schedule_ready: bool,
+    repo_url: Option<String>,
+    site_url: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+struct LoginStatus {
+    state: String,
+    code: Option<String>,
+    login: Option<String>,
+    error: Option<String>,
+}
+
+struct LoginJob {
+    child: std::process::Child,
+    log: std::sync::Arc<Mutex<String>>,
+}
+
+static LOGIN_JOB: Mutex<Option<LoginJob>> = Mutex::new(None);
+
+fn account_login(token: &str) -> Option<String> {
+    let (status, body) = github_json(token, "GET", "https://api.github.com/user", None).ok()?;
+    if status >= 300 {
+        return None;
+    }
+    body.get("login").and_then(|v| v.as_str()).map(|s| s.to_string())
+}
+
+fn github_account_blocking() -> GithubAccount {
+    let gh = command_ok("gh", &["--version"]) || command_ok("git", &["credential-manager", "--version"]);
+    let login = resolve_token(None).ok().and_then(|token| account_login(&token));
+    GithubAccount { login, gh }
+}
+
+fn empty_profile() -> GithubProfile {
+    GithubProfile {
+        login: None,
+        name: None,
+        avatar_url: None,
+        schedule_exists: false,
+        schedule_ready: false,
+        repo_url: None,
+        site_url: None,
+    }
+}
+
+fn github_profile_blocking() -> GithubProfile {
+    let Ok(token) = resolve_token(None) else {
+        return empty_profile();
+    };
+    let Ok((status, user)) = github_json(&token, "GET", "https://api.github.com/user", None) else {
+        return empty_profile();
+    };
+    if status >= 300 {
+        return empty_profile();
+    }
+    let login = user.get("login").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if login.is_empty() {
+        return empty_profile();
+    }
+    let repo_url = format!("https://github.com/{login}/schedule");
+    let site_url = format!("https://{login}.github.io/schedule/");
+    let schedule_exists = github_json(
+        &token,
+        "GET",
+        &format!("https://api.github.com/repos/{login}/schedule"),
+        None,
+    )
+    .map(|(code, _)| code == 200)
+    .unwrap_or(false);
+    let schedule_ready = schedule_exists
+        && github_json(
+            &token,
+            "GET",
+            &format!("https://api.github.com/repos/{login}/schedule/contents/calendar.config.json"),
+            None,
+        )
+        .map(|(code, _)| code == 200)
+        .unwrap_or(false);
+    GithubProfile {
+        login: Some(login),
+        name: user.get("name").and_then(|v| v.as_str()).map(|s| s.to_string()),
+        avatar_url: user
+            .get("avatar_url")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        schedule_exists,
+        schedule_ready,
+        repo_url: Some(repo_url),
+        site_url: Some(site_url),
+    }
+}
+
+#[tauri::command]
+async fn github_profile() -> GithubProfile {
+    tauri::async_runtime::spawn_blocking(github_profile_blocking)
+        .await
+        .unwrap_or_else(|_| empty_profile())
+}
+
+#[tauri::command]
+fn github_logout() -> Result<(), String> {
+    fs::create_dir_all(data_root()).map_err(|e| e.to_string())?;
+    if token_path().exists() {
+        fs::remove_file(token_path()).map_err(|e| e.to_string())?;
+    }
+    fs::write(signed_out_path(), "1").map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn github_account() -> GithubAccount {
+    tauri::async_runtime::spawn_blocking(github_account_blocking)
+        .await
+        .unwrap_or(GithubAccount {
+            login: None,
+            gh: false,
+        })
+}
+
+fn extract_device_code(text: &str) -> Option<String> {
+    text.split_whitespace().find_map(|part| {
+        let clean = part.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-');
+        let bytes = clean.as_bytes();
+        if bytes.len() == 9 && bytes[4] == b'-' && clean.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            Some(clean.to_string())
+        } else {
+            None
+        }
+    })
+}
+
+fn github_login_start_blocking() -> Result<LoginStatus, String> {
+    let use_gcm = command_ok("git", &["credential-manager", "--version"]);
+    let use_gh = command_ok("gh", &["--version"]);
+    if !use_gcm && !use_gh {
+        return Ok(LoginStatus {
+            state: "manual".into(),
+            code: None,
+            login: None,
+            error: None,
+        });
+    }
+    let mut guard = LOGIN_JOB.lock().map_err(|e| e.to_string())?;
+    if let Some(job) = guard.as_mut() {
+        let _ = job.child.kill();
+    }
+    let mut child = if use_gcm {
+        Command::new("git")
+            .args(["credential-manager", "github", "login", "--browser", "--force"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    } else {
+        Command::new("gh")
+            .args([
+                "auth",
+                "login",
+                "--hostname",
+                "github.com",
+                "--git-protocol",
+                "https",
+                "--web",
+                "--skip-ssh-key",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    }
+    .map_err(|e| format!("Не удалось запустить вход GitHub: {e}"))?;
+    let log = std::sync::Arc::new(Mutex::new(String::new()));
+    for pipe in [child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)] {
+        if let Some(pipe) = pipe {
+            let log = log.clone();
+            std::thread::spawn(move || {
+                let reader = BufReader::new(pipe);
+                for line in reader.lines().map_while(Result::ok) {
+                    if let Ok(mut text) = log.lock() {
+                        text.push_str(&line);
+                        text.push('\n');
+                    }
+                }
+            });
+        }
+    }
+    std::thread::sleep(Duration::from_millis(400));
+    let code = log.lock().ok().and_then(|text| extract_device_code(&text));
+    *guard = Some(LoginJob { child, log });
+    Ok(LoginStatus {
+        state: "waiting".into(),
+        code,
+        login: None,
+        error: None,
+    })
+}
+
+#[tauri::command]
+async fn github_login_start() -> Result<LoginStatus, String> {
+    tauri::async_runtime::spawn_blocking(github_login_start_blocking)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn github_login_status_blocking() -> Result<LoginStatus, String> {
+    let mut guard = LOGIN_JOB.lock().map_err(|e| e.to_string())?;
+    let Some(job) = guard.as_mut() else {
+        let login = resolve_token(None).ok().and_then(|token| account_login(&token));
+        return Ok(LoginStatus {
+            state: if login.is_some() { "ready".into() } else { "idle".into() },
+            code: None,
+            login,
+            error: None,
+        });
+    };
+    let log = job.log.lock().map(|text| text.clone()).unwrap_or_default();
+    let code = extract_device_code(&log);
+    match job.child.try_wait().map_err(|e| e.to_string())? {
+        None => Ok(LoginStatus {
+            state: "waiting".into(),
+            code,
+            login: None,
+            error: None,
+        }),
+        Some(status) => {
+            *guard = None;
+            if !status.success() {
+                return Ok(LoginStatus {
+                    state: "error".into(),
+                    code: None,
+                    login: None,
+                    error: Some(if log.trim().is_empty() {
+                        "Вход в GitHub не завершился.".into()
+                    } else {
+                        log
+                    }),
+                });
+            }
+            let gh_token = Command::new("gh")
+                .args(["auth", "token"])
+                .output()
+                .ok()
+                .filter(|out| out.status.success())
+                .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+                .filter(|token| !token.is_empty());
+            if let Some(token) = gh_token.or_else(credential_token) {
+                fs::create_dir_all(data_root()).map_err(|e| e.to_string())?;
+                fs::write(token_path(), &token).map_err(|e| e.to_string())?;
+                clear_signed_out();
+                return Ok(LoginStatus {
+                    state: "ready".into(),
+                    code: None,
+                    login: account_login(&token),
+                    error: None,
+                });
+            }
+            Ok(LoginStatus {
+                state: "error".into(),
+                code: None,
+                login: None,
+                error: Some("GitHub вошёл, но доступ для публикации не получен.".into()),
+            })
+        }
+    }
+}
+
+#[tauri::command]
+async fn github_login_status() -> Result<LoginStatus, String> {
+    tauri::async_runtime::spawn_blocking(github_login_status_blocking)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -781,7 +1713,13 @@ pub fn run() {
             github_ready,
             save_github_token,
             prepare_site,
-            publish_github
+            publish_github,
+            clone_schedule,
+            github_account,
+            github_profile,
+            github_logout,
+            github_login_start,
+            github_login_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running personal schedule launcher");

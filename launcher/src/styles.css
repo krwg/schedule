@@ -76,6 +76,12 @@ button { cursor: pointer; }
   color: var(--text-secondary);
 }
 .tabs button.active { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+.profile-chip { display: flex; align-items: center; gap: 8px; }
+.profile-chip img, .profile-card img { border-radius: 50%; display: block; object-fit: cover; }
+.profile-card { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-surface-secondary); }
+.profile-card p { margin: 4px 0 0; }
+.home-profile { margin: 16px 0; text-align: left; }
+.empty .home-profile { justify-content: center; }
 
 .main { flex: 1; min-height: 0; overflow: auto; padding: var(--space-8); }
 .main.is-edit { overflow: hidden; padding: var(--space-4); }
@@ -309,6 +315,10 @@ input, select, textarea {
 .md pre { background: var(--bg-surface-secondary); padding: 10px; border-radius: 8px; overflow: auto; }
 .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0 0 16px; }
 .banner { margin-bottom: 16px; padding: 10px 12px; border-radius: 8px; background: var(--bg-surface); border: 1px solid var(--border-default); }
+.publish-log { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--bg-surface-secondary); max-height: 180px; overflow: auto; }
+.publish-log p { margin: 6px 0 0; color: var(--text-secondary); font-size: var(--text-sm); white-space: pre-wrap; }
+.login-modal { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; z-index: 20; }
+.login-card { width: min(460px, calc(100vw - 32px)); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; padding: 20px; display: grid; gap: 12px; }
 @media (max-width: 900px) {
   .split, .quick, .choice-grid, .choice-grid.langs, .settings-shell, .about-meta { grid-template-columns: 1fr; }
   .main.is-edit { overflow: auto; }
