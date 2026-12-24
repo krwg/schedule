@@ -39,7 +39,13 @@
     "until": "2028-02-01",
     "note": "Calendar day = shift START. Overnight continues until end next morning. Non-default times live in timeOverrides."
   },
-  "duties": [],
+  "duties": [
+    {
+      "date": "2027-01-02",
+      "start": "13:00",
+      "end": "17:00"
+    }
+  ],
   "marks": [],
   "events": [],
   "timeOverrides": {
@@ -294,6 +300,14 @@
     {
       "date": "2026-12-25",
       "kind": "sick"
+    },
+    {
+      "date": "2027-01-14",
+      "kind": "vacation"
+    },
+    {
+      "date": "2027-01-15",
+      "kind": "vacation"
     }
   ]
 }
