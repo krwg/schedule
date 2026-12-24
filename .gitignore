@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-launcher-site
 dist-ssr
 *.local
 test-results
@@ -28,4 +29,14 @@ Thumbs.db
 *.sw?
 
 .tmp-pw
+launcher/target
+launcher-egui/
+launcher/node_modules
+launcher/dist
+launcher/src-tauri/target
+launcher/src-tauri/gen
+calendar.config.json.bak
+public/calendar.config.json
+launcher/site-bundle
+launcher/src-tauri/site-bundle
 

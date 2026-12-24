@@ -1,0 +1,99 @@
+[[permission]]
+identifier = "allow-data-dir"
+description = "Read the launcher data directory"
+commands.allow = ["data_dir"]
+
+[[permission]]
+identifier = "allow-ensure-data-dir"
+description = "Create the launcher data directory"
+commands.allow = ["ensure_data_dir"]
+
+[[permission]]
+identifier = "allow-pick-folder"
+description = "Pick a folder"
+commands.allow = ["pick_folder"]
+
+[[permission]]
+identifier = "allow-pick-image"
+description = "Pick an image file"
+commands.allow = ["pick_image"]
+
+[[permission]]
+identifier = "allow-list-schedules"
+description = "List saved schedules"
+commands.allow = ["list_schedules"]
+
+[[permission]]
+identifier = "allow-read-schedule"
+description = "Read a saved schedule"
+commands.allow = ["read_schedule"]
+
+[[permission]]
+identifier = "allow-write-schedule"
+description = "Write a saved schedule"
+commands.allow = ["write_schedule"]
+
+[[permission]]
+identifier = "allow-delete-schedule"
+description = "Delete a saved schedule"
+commands.allow = ["delete_schedule"]
+
+[[permission]]
+identifier = "allow-write-publish"
+description = "Write calendar files into the publish folder"
+commands.allow = ["write_publish"]
+
+[[permission]]
+identifier = "allow-copy-into"
+description = "Copy a file into a folder"
+commands.allow = ["copy_into"]
+
+[[permission]]
+identifier = "allow-read-settings"
+description = "Read launcher settings"
+commands.allow = ["read_settings"]
+
+[[permission]]
+identifier = "allow-write-settings"
+description = "Write launcher settings"
+commands.allow = ["write_settings"]
+
+[[permission]]
+identifier = "allow-check-updates"
+description = "Check GitHub releases"
+commands.allow = ["check_updates"]
+
+[[permission]]
+identifier = "allow-install-update"
+description = "Download and install a newer launcher"
+commands.allow = ["install_update"]
+
+[[permission]]
+identifier = "allow-open-url"
+description = "Open an external URL"
+commands.allow = ["open_url"]
+
+[[permission]]
+identifier = "allow-app-version"
+description = "Read the launcher version"
+commands.allow = ["app_version"]
+
+[[permission]]
+identifier = "allow-github-ready"
+description = "Check Git and GitHub credentials"
+commands.allow = ["github_ready"]
+
+[[permission]]
+identifier = "allow-save-github-token"
+description = "Save a GitHub token for publishing"
+commands.allow = ["save_github_token"]
+
+[[permission]]
+identifier = "allow-prepare-site"
+description = "Write the published schedule site into a folder"
+commands.allow = ["prepare_site"]
+
+[[permission]]
+identifier = "allow-publish-github"
+description = "Push the schedule repository and enable GitHub Pages"
+commands.allow = ["publish_github"]

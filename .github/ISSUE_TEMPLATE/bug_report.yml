@@ -12,7 +12,7 @@ body:
     attributes:
       label: URL
       description: Page where it happened
-      placeholder: https://krwg.github.io/when-i-work/?lang=ru&date=2026-11-29
+      placeholder: https://krwg.github.io/schedule/?lang=ru&date=2026-11-29
     validations:
       required: true
   - type: dropdown

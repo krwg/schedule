@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "version": 8,
+    "demo": true
+  },
+  "site": {
+    "title": "Личное расписание",
+    "shortName": "Расписание",
+    "description": "Личный календарь смен, дежурств и отметок.",
+    "basePath": "/personal-calendar/",
+    "siteUrl": "https://YOUR_GITHUB.github.io/personal-calendar/",
+    "repoUrl": "https://github.com/YOUR_GITHUB/personal-calendar",
+    "storagePrefix": "calendar",
+    "icsFileName": "calendar.ics",
+    "prodId": "-//personal-calendar//EN",
+    "uidHost": "personal-calendar",
+    "themeColor": "#0A7F6C",
+    "ogImage": "og-card.jpg"
+  },
+  "profile": {
+    "name": "Your Name",
+    "headline": {
+      "ru": "Личное расписание",
+      "en": "Personal schedule"
+    },
+    "timezone": "Europe/Moscow",
+    "timezoneLabel": "GMT+3 (Europe/Moscow)"
+  },
+  "pattern": {
+    "type": "2/2",
+    "anchorDate": "2026-12-01",
+    "workDays": 2,
+    "offDays": 2,
+    "start": "21:00",
+    "end": "09:00",
+    "from": "2026-11-01",
+    "until": "2028-02-01",
+    "note": "Calendar day = shift START. Overnight continues until end next morning."
+  },
+  "duties": [],
+  "marks": [
+    {
+      "id": "event",
+      "color": "#c45c26",
+      "label": { "en": "Event", "ru": "Событие" }
+    }
+  ],
+  "events": [],
+  "timeOverrides": {},
+  "settings": {
+    "weekStartsOn": 1,
+    "languages": ["ru", "en"],
+    "themes": ["auto", "light", "dark"],
+    "holidayPack": "custom"
+  },
+  "features": {
+    "seasons": true,
+    "holidays": true,
+    "pwa": true,
+    "ics": true
+  },
+  "holidays": [
+    {
+      "id": "new-year",
+      "month": 1,
+      "day": 1,
+      "mark": "tree",
+      "title": { "en": "New Year", "ru": "Новый год" }
+    }
+  ]
+}

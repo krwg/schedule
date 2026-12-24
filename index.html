@@ -6,37 +6,37 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="Personal work calendar with a live shift status." />
-    <meta name="application-name" content="When I work" />
+    <meta name="description" content="{{SITE_DESCRIPTION}}" />
+    <meta name="application-name" content="{{SITE_TITLE}}" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="When I work" />
+    <meta name="apple-mobile-web-app-title" content="{{SITE_TITLE}}" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <link rel="manifest" href="/when-i-work/manifest.webmanifest" />
-    <meta property="og:site_name" content="When I work" />
-    <meta property="og:title" content="When I work" />
-    <meta property="og:description" content="Personal work calendar with a live shift status. GMT+3 (Europe/Moscow)." />
+    <link rel="manifest" href="{{BASE_PATH}}manifest.webmanifest" />
+    <meta property="og:site_name" content="{{SITE_TITLE}}" />
+    <meta property="og:title" content="{{SITE_TITLE}}" />
+    <meta property="og:description" content="{{SITE_DESCRIPTION}}" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://krwg.github.io/when-i-work/" />
+    <meta property="og:url" content="{{SITE_URL}}" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:image" content="https://krwg.github.io/when-i-work/og-card.jpg" />
-    <meta property="og:image:secure_url" content="https://krwg.github.io/when-i-work/og-card.jpg" />
+    <meta property="og:image" content="{{OG_IMAGE}}" />
+    <meta property="og:image:secure_url" content="{{OG_IMAGE}}" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="When I work — personal shift calendar" />
+    <meta property="og:image:alt" content="{{OG_ALT}}" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="When I work" />
-    <meta name="twitter:description" content="Personal work calendar with a live shift status. GMT+3 (Europe/Moscow)." />
-    <meta name="twitter:image" content="https://krwg.github.io/when-i-work/og-card.jpg" />
-    <link rel="icon" href="/when-i-work/favicon-light.svg" type="image/svg+xml" media="(prefers-color-scheme: light)" />
-    <link rel="icon" href="/when-i-work/favicon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)" />
-    <link rel="icon" href="/when-i-work/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/when-i-work/apple-touch-icon.jpg" />
-    <title>When I work</title>
+    <meta name="twitter:title" content="{{SITE_TITLE}}" />
+    <meta name="twitter:description" content="{{SITE_DESCRIPTION}}" />
+    <meta name="twitter:image" content="{{OG_IMAGE}}" />
+    <link rel="icon" href="{{BASE_PATH}}favicon-light.svg" type="image/svg+xml" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="{{BASE_PATH}}favicon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="{{BASE_PATH}}favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="{{BASE_PATH}}apple-touch-icon.jpg" />
+    <title>{{SITE_TITLE}}</title>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/site/main.tsx"></script>
   </body>
 </html>

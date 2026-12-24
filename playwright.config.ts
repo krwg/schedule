@@ -1,7 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
 
+const calendar = JSON.parse(readFileSync(new URL('./calendar.config.json', import.meta.url), 'utf8')) as {
+  site: { basePath: string }
+}
+
 const port = 4173
-const baseURL = `http://127.0.0.1:${port}/when-i-work/`
+const baseURL = `http://127.0.0.1:${port}${calendar.site.basePath}`
 
 export default defineConfig({
   testDir: './e2e',

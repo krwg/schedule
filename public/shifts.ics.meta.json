@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-29T04:54:51.579Z",
+  "generatedAt": "2026-12-24T01:37:01.053Z",
   "eventCount": 228,
   "from": "2026-11-01",
   "until": "2028-02-01",
-  "etag": "\"fd7a0b1bd46b7042\"",
-  "url": "https://krwg.github.io/when-i-work/shifts.ics",
+  "etag": "\"42590d587d70ed1d\"",
+  "url": "https://krwg.github.io/schedule/shifts.ics",
   "note": "GitHub Pages sets Cache-Control; file regenerates on deploy/cron (~6h). Prefer REFRESH-INTERVAL in the ICS."
 }

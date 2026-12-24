@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://krwg.github.io/when-i-work/status.schema.json",
+  "$id": "https://krwg.github.io/schedule/status.schema.json",
   "title": "When I work status API",
   "type": "object",
   "required": [

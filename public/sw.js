@@ -1,6 +1,5 @@
-/* PWA shell + schedule/status cache. Skips .ics. Honours prefers-reduced-data via registration. */
-const CACHE = 'when-i-work-pwa-v1'
-const SCOPE = '/when-i-work/'
+const CACHE = "when-i-work-pwa-v1"
+const SCOPE = "/schedule/"
 const PRECACHE = [
   SCOPE,
   `${SCOPE}index.html`,
@@ -51,11 +50,13 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   if (!url.pathname.startsWith(SCOPE)) return
 
-  // Live calendar subscription — never cache
   if (url.pathname.endsWith('.ics')) return
 
-  // App shell navigations
   if (req.mode === 'navigate') {
+    if (url.pathname.includes('setup')) {
+      event.respondWith(networkFirst(req))
+      return
+    }
     event.respondWith(
       networkFirst(req, `${SCOPE}index.html`).catch(async () => {
         const cache = await caches.open(CACHE)
@@ -69,12 +70,10 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // status.json: network-first, last-known offline (messengers still get fresh when online)
   if (url.pathname.endsWith('/status.json')) {
     event.respondWith(networkFirst(req))
     return
   }
 
-  // Same-origin app assets (JS/CSS/schedule chunk, icons)
   event.respondWith(networkFirst(req))
 })

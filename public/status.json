@@ -1,25 +1,21 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-29T04:54:51.313Z",
+  "generatedAt": "2026-12-24T01:37:01.053Z",
   "timezone": "Europe/Moscow",
   "timezoneLabel": "GMT+3 (Europe/Moscow)",
-  "today": "2026-11-29",
-  "state": "working",
-  "title": "Working until 09:00",
-  "description": "Working until 09:00 (GMT+3 (Europe/Moscow)).",
-  "ogTitle": "Working until 09:00, When I work",
-  "ogDescription": "Working until 09:00 (GMT+3 (Europe/Moscow)).",
-  "current": {
-    "date": "2026-11-28",
-    "start": "21:00",
-    "end": "09:00"
-  },
+  "today": "2026-12-24",
+  "state": "off",
+  "title": "Off duty",
+  "description": "Off duty. Next shift 2026-12-25 at 21:00 (GMT+3 (Europe/Moscow)).",
+  "ogTitle": "Off duty, When I work",
+  "ogDescription": "Off duty. Next shift 2026-12-25 at 21:00 (GMT+3 (Europe/Moscow)).",
+  "current": null,
   "next": {
-    "date": "2026-12-01",
+    "date": "2026-12-25",
     "start": "21:00",
     "end": "09:00"
   },
-  "url": "https://krwg.github.io/when-i-work/",
-  "statusUrl": "https://krwg.github.io/when-i-work/status.json",
+  "url": "https://krwg.github.io/schedule/",
+  "statusUrl": "https://krwg.github.io/schedule/status.json",
   "refreshHintHours": 6
 }

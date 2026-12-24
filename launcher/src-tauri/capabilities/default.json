@@ -1,0 +1,29 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window permissions for the personal schedule launcher",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-data-dir",
+    "allow-ensure-data-dir",
+    "allow-pick-folder",
+    "allow-pick-image",
+    "allow-list-schedules",
+    "allow-read-schedule",
+    "allow-write-schedule",
+    "allow-delete-schedule",
+    "allow-write-publish",
+    "allow-copy-into",
+    "allow-read-settings",
+    "allow-write-settings",
+    "allow-check-updates",
+    "allow-install-update",
+    "allow-open-url",
+    "allow-app-version",
+    "allow-github-ready",
+    "allow-save-github-token",
+    "allow-prepare-site",
+    "allow-publish-github"
+  ]
+}

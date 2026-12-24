@@ -1,11 +1,20 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 
+const calendar = JSON.parse(readFileSync(new URL('../calendar.config.json', import.meta.url), 'utf8')) as {
+  site: { storagePrefix: string }
+}
+const prefix = calendar.site.storagePrefix
+
 async function prepareCalendar(page: Page, opts: { hours: 'h12' | 'h24'; date: string }) {
-  await page.addInitScript((hours) => {
-    localStorage.setItem('kogda.hours', hours)
-    localStorage.setItem('kogda.season', 'off')
-    localStorage.setItem('kogda.theme', 'dark')
-  }, opts.hours)
+  await page.addInitScript(
+    ({ hours, prefix: key }) => {
+      localStorage.setItem(`${key}.hours`, hours)
+      localStorage.setItem(`${key}.season`, 'off')
+      localStorage.setItem(`${key}.theme`, 'dark')
+    },
+    { hours: opts.hours, prefix },
+  )
   await page.goto(`/?lang=en&date=${opts.date}`)
   await page.getByRole('tab', { name: 'Month' }).click()
   const grid = page.locator('.month-wrap')
@@ -15,12 +24,12 @@ async function prepareCalendar(page: Page, opts: { hours: 'h12' | 'h24'; date: s
 
 test.describe('visual snapshots', () => {
   test('status card', async ({ page }) => {
-    // Freeze noon on an off day so the countdown and title stay pixel-stable in CI.
+
     await page.clock.install({ time: new Date('2026-11-30T12:00:00+03:00') })
-    await page.addInitScript(() => {
-      localStorage.setItem('kogda.season', 'off')
-      localStorage.setItem('kogda.hours', 'h24')
-    })
+    await page.addInitScript((key) => {
+      localStorage.setItem(`${key}.season`, 'off')
+      localStorage.setItem(`${key}.hours`, 'h24')
+    }, prefix)
     await page.goto('/?lang=en&date=2026-12-01')
     const card = page.locator('.status-card')
     await expect(card).toBeVisible()
@@ -64,7 +73,7 @@ test.describe('override months 2027', () => {
   test('november 2027 mobile compact 12h', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const grid = await prepareCalendar(page, { hours: 'h12', date: '2027-11-15' })
-    // compact mobile: 8:30p–8:30a / 7:30p–7:30a
+
     await expect(grid).toContainText('8:30p–8:30a')
     await expect(grid).toContainText('7:30p–7:30a')
     await expect(grid).toHaveScreenshot('nov-2027-overrides-mobile.png', {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isWinterMonth, nextSeasonMode, resolveSeason } from './lib/season'
+import { isWinterMonth, nextSeasonMode, resolveSeason } from './engine/season'
 
 describe('isWinterMonth', () => {
   it('keeps Nov–Feb as winter', () => {
@@ -19,16 +19,16 @@ describe('isWinterMonth', () => {
 
 describe('resolveSeason', () => {
   it('returns null when off', () => {
-    expect(resolveSeason('off')).toBeNull()
+    expect(resolveSeason('off', Date.now(), 'Europe/Moscow')).toBeNull()
   })
 
   it('honours an explicit winter pick', () => {
-    expect(resolveSeason('winter')).toBe('winter')
+    expect(resolveSeason('winter', Date.now(), 'Europe/Moscow')).toBe('winter')
   })
 
   it('auto is winter only in Nov–Feb', () => {
-    expect(resolveSeason('auto', Date.parse('2026-12-15T12:00:00+03:00'))).toBe('winter')
-    expect(resolveSeason('auto', Date.parse('2026-06-15T12:00:00+03:00'))).toBeNull()
+    expect(resolveSeason('auto', Date.parse('2026-12-15T12:00:00+03:00'), 'Europe/Moscow')).toBe('winter')
+    expect(resolveSeason('auto', Date.parse('2026-06-15T12:00:00+03:00'), 'Europe/Moscow')).toBeNull()
   })
 })
 

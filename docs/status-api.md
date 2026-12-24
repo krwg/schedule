@@ -1,9 +1,12 @@
 # status.json public API
 
-**Endpoint:** https://krwg.github.io/when-i-work/status.json  
-**Schema:** https://krwg.github.io/when-i-work/status.schema.json  
+**Endpoint:** https://krwg.github.io/schedule/status.json  
+**Schema:** https://krwg.github.io/schedule/status.schema.json  
 
 Static JSON generated on every GitHub Pages deploy (including the ~6h cron). Use it for Discord / Telegram bots, widgets, or README badges — not for sub-minute live countdowns (open the site for that).
+
+A fork changes the host and path in [`calendar.config.json`](../calendar.config.json) (`site.siteUrl`). The URLs below are the personal deployment of this repository.
+
 
 ## Versioning
 
@@ -46,11 +49,11 @@ Do not assume second-level freshness. Poll at most every few minutes; prefer the
 ## Examples
 
 ```bash
-curl -sS https://krwg.github.io/when-i-work/status.json | jq '.state, .title, .current, .next'
+curl -sS https://krwg.github.io/schedule/status.json | jq '.state, .title, .current, .next'
 ```
 
 ```js
-const s = await fetch('https://krwg.github.io/when-i-work/status.json').then((r) => r.json())
+const s = await fetch('https://krwg.github.io/schedule/status.json').then((r) => r.json())
 if (s.version !== 1) throw new Error(`unsupported status API ${s.version}`)
 console.log(s.state === 'working' ? s.current : s.next)
 ```
@@ -59,7 +62,7 @@ Embed the live card in an iframe (not the JSON):
 
 ```html
 <iframe
-  src="https://krwg.github.io/when-i-work/?embed=1"
+  src="https://krwg.github.io/schedule/?embed=1"
   title="When I work"
   width="360"
   height="160"

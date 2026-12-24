@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest deployment on [GitHub Pages](https://krwg.github.io/when-i-work/) is supported.
+Only the latest deployment on [GitHub Pages](https://krwg.github.io/schedule/) is supported.
 
 ## Reporting a vulnerability
 

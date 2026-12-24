@@ -1,0 +1,58 @@
+name: Launcher portable builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: schedule-windows-x64.exe
+            binary: launcher/src-tauri/target/release/schedule.exe
+            rust_target: x86_64-pc-windows-msvc
+            build: npm run tauri:build
+          - os: windows-latest
+            artifact: schedule-windows-x86.exe
+            binary: launcher/src-tauri/target/i686-pc-windows-msvc/release/schedule.exe
+            rust_target: i686-pc-windows-msvc
+            build: npx tauri build --no-bundle --target i686-pc-windows-msvc
+          - os: ubuntu-latest
+            artifact: schedule-linux-x64
+            binary: launcher/src-tauri/target/release/schedule
+            rust_target: x86_64-unknown-linux-gnu
+            build: npm run tauri:build
+          - os: macos-latest
+            artifact: schedule-macos
+            binary: launcher/src-tauri/target/release/schedule
+            rust_target: aarch64-apple-darwin
+            build: npm run tauri:build
+          - os: macos-13
+            artifact: schedule-macos-x64
+            binary: launcher/src-tauri/target/release/schedule
+            rust_target: x86_64-apple-darwin
+            build: npm run tauri:build
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+      - name: Linux webkit deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: npm ci
+        working-directory: launcher
+      - run: ${{ matrix.build }}
+        working-directory: launcher
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.binary }}

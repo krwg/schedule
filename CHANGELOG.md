@@ -1,20 +1,21 @@
 # Changelog
 
-## Unreleased
+## [1.3.0]
 
-- Mobile sticky status card no longer shows a square backdrop behind the rounded panel
-- Season menu is Auto / Winter / Off only
-- Status clock pauses while the tab is hidden; month cells use content-visibility
-- Off-duty title: “Не работаю, до начала смены”
-- Upcoming as a timeline (next shift bold, later quieter); settings as a gear icon
-- Playwright: Nov/Dec 2027 override months (text asserts + screenshots; e2e fails CI on drift)
-- status.json public API v1 (`version`, `current`/`next`, schema + docs); generator respects timeOverrides
-- Schedule validation: JSON Schema + `npm run validate:schedule` in CI (2/2 override coherence, synced JSON copies)
-- Micro-holidays registry: Jan 1 tree, Dec 31 spark; data-driven, easy to extend
-- Seasons as a system: Auto + Spring / Summer / Autumn / Winter / Off — light accents, marks, ambient (winter density unchanged)
-- PWA: web manifest, 192/512 icons, standalone display; SW caches shell + status (network-first); install notes in README
-- Live ICS subscription feed at `/shifts.ics` (CI/cron regenerate, Settings copy link; SW does not cache `.ics`)
-- Winter season (Auto Nov–Feb / Winter / Off): snowflakes on work days, ice palette, quiet snowfall
+- Portable launcher [1.3.0]: Russian and English UI, setup wizard with required fields, schedule library, live Pages preview, GitHub push and Pages setup, automatic updates, and release notes in Markdown
+- Windows 10/11 builds for 32-bit and 64-bit, plus Linux and macOS 12+
+- Roster templates: 5/2 weekdays, 6/1, cycles such as 2/2, 1/3 and 3/3, weekday picker, and irregular dates
+- Duties, colored events, sick leave, and vacation; sick leave and vacation fill the day translucently
+- Winter snowflakes follow duty yellow and event colors
+- Site languages beyond RU/EN; US/EU/RU holiday packs; optional profile links
+- Project home is [krwg/schedule](https://github.com/krwg/schedule); the live calendar is [krwg.github.io/schedule](https://krwg.github.io/schedule/)
+- Site settings credit the schedule launcher
+- Template split: one `calendar.config.json`, modules for config / engine / i18n / site / publish
+- Setup form at `setup.html` writes or downloads `calendar.config.json`
+- Copy-and-fill guides in `docs/GUIDE.md` and `docs/GUIDE.ru.md`
+- Generators import the TypeScript engine instead of copying overnight math
+- MIT license so the repo can be forked as a starter
+- The author's published schedule stays the same calendar: name, 2/2 overnight pattern, time overrides, holidays, `storagePrefix` `kogda`, and ICS identity `when-i-work`
 
 ## [1.0.2] — 2026-11-29
 

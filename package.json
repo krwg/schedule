@@ -1,19 +1,26 @@
 {
-  "name": "when-i-work",
+  "name": "schedule",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.3.0",
   "type": "module",
   "scripts": {
+    "prepare:site": "vite-node scripts/prepare.ts",
     "dev": "vite",
-    "prebuild": "node scripts/generate-status-snippet.mjs && node scripts/generate-shifts-ics.mjs",
-    "build": "tsc -b && vite build && node scripts/inject-og.mjs",
+    "setup": "vite",
+    "launcher": "npm --prefix launcher run tauri:dev",
+    "launcher:build": "npm --prefix launcher run tauri:build",
+    "launcher:ui": "npm --prefix launcher run dev",
+    "build:launcher-site": "vite-node scripts/build-launcher-site.ts",
+    "predev": "npm run prepare:site",
+    "prebuild": "npm run validate:schedule && npm run prepare:site",
+    "build": "tsc -b && vite build && vite-node scripts/inject-og.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "lint": "oxlint",
     "preview": "vite preview",
-    "validate:schedule": "node scripts/validate-schedule.mjs",
-    "status:snippet": "node scripts/generate-status-snippet.mjs",
-    "ics": "node scripts/generate-shifts-ics.mjs"
+    "validate:schedule": "vite-node scripts/validate-config.ts",
+    "status:snippet": "vite-node scripts/prepare.ts",
+    "ics": "vite-node scripts/prepare.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

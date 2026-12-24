@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Live schedule
-    url: https://krwg.github.io/when-i-work/
+    url: https://krwg.github.io/schedule/
     about: Open the public calendar (not for bug reports).
   - name: Repository owner
     url: https://github.com/krwg

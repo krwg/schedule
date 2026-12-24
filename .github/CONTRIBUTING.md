@@ -1,12 +1,12 @@
 # Contributing
 
-This repository is a **personal** work calendar ([LICENSE](../LICENSE)). It is not an open template for reuse.
+This repository is **schedule**: a portable launcher plus the personal calendar of [@krwg](https://github.com/krwg). The live site remains the author's own schedule. See [LICENSE](../LICENSE).
 
 ## Before you open anything
 
-1. Check [open issues](https://github.com/krwg/when-i-work/issues)
+1. Check [open issues](https://github.com/krwg/schedule/issues)
 2. Use the issue templates (bug / feature)
-3. Keep the scope about **this** public schedule site — not general requests for forks or white-label copies
+3. Keep the live site's published schedule intact unless the author asked for a data change
 
 ## Bug reports
 
@@ -29,22 +29,25 @@ PRs are optional and reviewed case-by-case. Prefer discussing in an issue first.
 npm install
 npm run validate:schedule
 npm test
-npm run build   # may require CI on Windows if WDAC blocks native bundlers
+npm run build
 ```
 
-Do not commit secrets. Do not expand `schedule.json` with personal contact data.
+Do not commit secrets. Do not put extra personal contact data into the config.
 
-## Editing the schedule
+## Editing the calendar
 
-Source of truth: [`src/data/schedule.json`](../src/data/schedule.json) (keep [`data/schedule.json`](../data/schedule.json) in sync — CI fails if they differ).
+Source of truth: [`calendar.config.json`](../calendar.config.json).
 
-JSON Schema: [`schemas/schedule.schema.json`](../schemas/schedule.schema.json).
+JSON Schema: [`schemas/calendar.schema.json`](../schemas/calendar.schema.json).  
+Field notes: [`docs/CONFIG.md`](../docs/CONFIG.md).
+
+There is no second schedule copy to keep in sync.
 
 ### Add a time override
 
-Night shifts default to `pattern.start` / `pattern.end` (usually `21:00` → `09:00`). When a start day differs:
+Night shifts default to `pattern.start` / `pattern.end`. When a start day differs:
 
-1. Confirm the date is a **work-start** day under the 2/2 pattern (`anchorDate`, `workDays`, `offDays`). Overrides on off days fail validation.
+1. Confirm the date is a **work-start** day under the pattern (`anchorDate`, `workDays`, `offDays`). Overrides on off days fail validation.
 2. Add one entry under `timeOverrides`:
 
 ```json
@@ -52,7 +55,11 @@ Night shifts default to `pattern.start` / `pattern.end` (usually `21:00` → `09
 ```
 
 3. Do **not** add overrides that merely repeat the default times.
-4. Run `npm run validate:schedule` (and keep both JSON copies identical).
+4. Run `npm run validate:schedule`.
+
+### Fork
+
+Copy [`calendar.config.example.json`](../calendar.config.example.json) to `calendar.config.json` and edit that file only. Architecture: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
 
 ## Code of conduct
 
