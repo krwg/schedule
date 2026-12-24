@@ -99,7 +99,7 @@ export function WeekView({
             {absencesByDate?.get(ymd) ? (
               season ? (
                 <span className="event-dots">
-                  <SeasonMark size={12} color="var(--danger)" />
+                  <SeasonMark size={12} color={absencesByDate.get(ymd)?.kind === 'vacation' ? 'var(--vacation)' : 'var(--danger)'} />
                 </span>
               ) : (
                 <span className="absence-pill" aria-hidden />

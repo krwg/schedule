@@ -70,6 +70,8 @@ export default function App() {
   const [loginOpen, setLoginOpen] = useState(false)
   const [loginCode, setLoginCode] = useState<string | null>(null)
   const [loginManual, setLoginManual] = useState(false)
+  const [loginAccounts, setLoginAccounts] = useState<string[]>([])
+  const [loginError, setLoginError] = useState('')
   const [publishBusy, setPublishBusy] = useState(false)
   const [publishLog, setPublishLog] = useState<string[]>([])
   const [publishedOnce, setPublishedOnce] = useState(false)
@@ -278,11 +280,15 @@ export default function App() {
     }
   }
 
-  async function startGithubLogin() {
+  async function startGithubLogin(forceBrowser = false) {
     setLoginOpen(true)
     setLoginCode(null)
     setLoginManual(false)
+    setLoginError('')
     try {
+      const accounts = forceBrowser ? [] : await api.githubAccounts()
+      setLoginAccounts(accounts)
+      if (accounts.length) return
       const started = await api.githubLoginStart()
       if (started.state === 'manual') {
         setLoginManual(true)
@@ -311,12 +317,36 @@ export default function App() {
           return
         }
         if (status.state === 'error') {
-          setStatus(status.error || L('githubLoginTitle'))
+          const message = status.error || L('githubLoginTitle')
+          setLoginError(message)
+          setStatus(message)
           return
         }
       }
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error))
+      const message = error instanceof Error ? error.message : String(error)
+      setLoginError(message)
+      setStatus(message)
+    }
+  }
+
+  async function useSavedGithubAccount(login: string) {
+    setLoginError('')
+    try {
+      const status = await api.githubUseAccount(login)
+      if (status.state !== 'ready') {
+        const message = status.error || L('githubLoginTitle')
+        setLoginError(message)
+        setStatus(message)
+        return
+      }
+      const next = await loadProfile()
+      setLoginOpen(false)
+      setStatus(next?.login ? `${L('githubSignedIn')}: ${next.login}` : L('githubSignedIn'))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      setLoginError(message)
+      setStatus(message)
     }
   }
 
@@ -829,6 +859,7 @@ export default function App() {
               </button>
             </div>
             <GithubGate profile={profile} lang={lang} onSignIn={() => void startGithubLogin()} onOpen={(url) => void api.openUrl(url)} />
+            {status ? <p className="muted">{status}</p> : null}
             <p className="muted library-lead">{L('libraryLead')}</p>
             {update?.newer ? <div className="banner">{L('newerAvailable')} {formatVersion(update.latest)}. {L('updateBanner')}</div> : null}
             <div className="library-grid">
@@ -862,7 +893,18 @@ export default function App() {
         <div className="login-modal">
           <div className="login-card">
             <h2>{L('githubLoginTitle')}</h2>
-            <p className="muted">{loginManual ? L('githubManualHint') : L('githubLoginHint')}</p>
+            <p className="muted">{loginAccounts.length ? L('githubSavedAccounts') : loginManual ? L('githubManualHint') : L('githubLoginHint')}</p>
+            {loginError ? <p className="muted">{loginError}</p> : null}
+            {loginAccounts.map((account) => (
+              <button key={account} className="btn" onClick={() => void useSavedGithubAccount(account)}>
+                {account}
+              </button>
+            ))}
+            {loginAccounts.length ? (
+              <button className="btn ghost" onClick={() => void startGithubLogin(true)}>
+                {L('githubOtherAccount')}
+              </button>
+            ) : null}
             {loginCode ? (
               <p>
                 {L('githubLoginCode')}: <strong>{loginCode}</strong>

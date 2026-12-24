@@ -108,9 +108,9 @@ export function DayView({
           {absence ? (
             <li>
               {season ? (
-                <SeasonMark size={12} color="var(--danger)" />
+                <SeasonMark size={12} color={absence.kind === 'vacation' ? 'var(--vacation)' : 'var(--danger)'} />
               ) : (
-                <i style={{ background: 'var(--danger)' }} />
+                <i style={{ background: absence.kind === 'vacation' ? 'var(--vacation)' : 'var(--danger)' }} />
               )}
               <span>{absence.kind === 'sick' ? labels.sick ?? 'Sick leave' : labels.vacation ?? 'Vacation'}</span>
             </li>

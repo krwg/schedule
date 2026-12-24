@@ -448,7 +448,7 @@ fn command_ok(program: &str, args: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
-fn credential_token() -> Option<String> {
+fn credential_fill(username: Option<&str>) -> Option<String> {
     let mut child = Command::new("git")
         .args(["credential", "fill"])
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -459,7 +459,14 @@ fn credential_token() -> Option<String> {
         .spawn()
         .ok()?;
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(b"protocol=https\nhost=github.com\n\n");
+        let mut request = String::from("protocol=https\nhost=github.com\n");
+        if let Some(user) = username.map(str::trim).filter(|value| !value.is_empty()) {
+            request.push_str("username=");
+            request.push_str(user);
+            request.push('\n');
+        }
+        request.push('\n');
+        let _ = stdin.write_all(request.as_bytes());
     }
     let started = Instant::now();
     loop {
@@ -481,6 +488,193 @@ fn credential_token() -> Option<String> {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+fn gcm_accounts() -> Vec<String> {
+    let Ok(out) = Command::new("git")
+        .args(["credential-manager", "github", "list"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.contains(' '))
+        .map(str::to_string)
+        .collect()
+}
+
+fn token_mark(token: &str) -> u64 {
+    let mut hash = 0xcbf29ce484222325u64;
+    for byte in token.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+#[cfg(windows)]
+fn newest_github_credential_user() -> Option<String> {
+    use std::os::windows::ffi::OsStringExt;
+    #[repr(C)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+    #[repr(C)]
+    struct CredentialW {
+        flags: u32,
+        cred_type: u32,
+        target_name: *mut u16,
+        comment: *mut u16,
+        last_written: FileTime,
+        blob_size: u32,
+        blob: *mut u8,
+        persist: u32,
+        attribute_count: u32,
+        attributes: *mut u8,
+        target_alias: *mut u16,
+        user_name: *mut u16,
+    }
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn CredEnumerateW(
+            filter: *const u16,
+            flags: u32,
+            count: *mut u32,
+            credentials: *mut *mut *mut CredentialW,
+        ) -> i32;
+        fn CredFree(buffer: *mut core::ffi::c_void);
+    }
+    fn wide(ptr: *mut u16) -> String {
+        if ptr.is_null() {
+            return String::new();
+        }
+        let mut len = 0;
+        unsafe {
+            while *ptr.add(len) != 0 {
+                len += 1;
+            }
+            std::ffi::OsString::from_wide(std::slice::from_raw_parts(ptr, len))
+                .to_string_lossy()
+                .into_owned()
+        }
+    }
+    let filter: Vec<u16> = "git:*\0".encode_utf16().collect();
+    let mut count = 0u32;
+    let mut creds: *mut *mut CredentialW = std::ptr::null_mut();
+    let ok = unsafe { CredEnumerateW(filter.as_ptr(), 0, &mut count, &mut creds) };
+    if ok == 0 || creds.is_null() {
+        return None;
+    }
+    let mut best: Option<(u64, String)> = None;
+    for index in 0..count as usize {
+        let cred = unsafe { *creds.add(index) };
+        if cred.is_null() {
+            continue;
+        }
+        let target = wide(unsafe { (*cred).target_name }).to_lowercase();
+        if !target.contains("github.com") {
+            continue;
+        }
+        let mut user = wide(unsafe { (*cred).user_name });
+        if user.is_empty() {
+            if let Some(rest) = target.strip_prefix("git:https://") {
+                if let Some((name, _)) = rest.split_once('@') {
+                    user = name.to_string();
+                }
+            }
+        }
+        if user.is_empty() {
+            continue;
+        }
+        let written = unsafe {
+            (u64::from((*cred).last_written.high) << 32) | u64::from((*cred).last_written.low)
+        };
+        if best.as_ref().map(|(stamp, _)| written > *stamp).unwrap_or(true) {
+            best = Some((written, user));
+        }
+    }
+    unsafe { CredFree(creds as *mut core::ffi::c_void) };
+    best.map(|(_, user)| user)
+}
+
+#[cfg(not(windows))]
+fn newest_github_credential_user() -> Option<String> {
+    None
+}
+
+fn credential_token() -> Option<String> {
+    if let Some(token) = credential_fill(None) {
+        return Some(token);
+    }
+    let accounts = gcm_accounts();
+    if accounts.len() == 1 {
+        return credential_fill(Some(&accounts[0]));
+    }
+    None
+}
+
+#[derive(Clone)]
+struct LoginSnapshot {
+    marks: Vec<(String, u64)>,
+    newest_user: Option<String>,
+}
+
+fn login_snapshot() -> LoginSnapshot {
+    let marks = gcm_accounts()
+        .into_iter()
+        .filter_map(|account| {
+            credential_fill(Some(&account)).map(|token| (account, token_mark(&token)))
+        })
+        .collect();
+    LoginSnapshot {
+        marks,
+        newest_user: newest_github_credential_user(),
+    }
+}
+
+fn token_after_login(before: &LoginSnapshot) -> Option<String> {
+    let accounts = gcm_accounts();
+    let mut changed = Vec::new();
+    for account in &accounts {
+        let Some(token) = credential_fill(Some(account)) else {
+            continue;
+        };
+        let mark = token_mark(&token);
+        let previous = before
+            .marks
+            .iter()
+            .find(|(name, _)| name == account)
+            .map(|(_, value)| *value);
+        if previous != Some(mark) {
+            changed.push(token);
+        }
+    }
+    if changed.len() == 1 {
+        return changed.pop();
+    }
+    let newest = newest_github_credential_user();
+    if let Some(user) = newest.as_deref() {
+        if before.newest_user.as_deref() != Some(user) || changed.is_empty() {
+            if let Some(token) = credential_fill(Some(user)) {
+                return Some(token);
+            }
+        }
+    }
+    if changed.len() > 1 {
+        if let Some(user) = newest {
+            return credential_fill(Some(&user));
+        }
+    }
+    if accounts.len() == 1 {
+        return credential_fill(Some(&accounts[0]));
+    }
+    credential_fill(None)
 }
 
 fn signed_out_path() -> PathBuf {
@@ -1429,6 +1623,8 @@ struct LoginStatus {
 struct LoginJob {
     child: std::process::Child,
     log: std::sync::Arc<Mutex<String>>,
+    used_gcm: bool,
+    snapshot: LoginSnapshot,
 }
 
 static LOGIN_JOB: Mutex<Option<LoginJob>> = Mutex::new(None);
@@ -1559,13 +1755,18 @@ fn github_login_start_blocking() -> Result<LoginStatus, String> {
     if let Some(job) = guard.as_mut() {
         let _ = job.child.kill();
     }
+    let snapshot = login_snapshot();
     let mut child = if use_gcm {
-        Command::new("git")
+        let mut command = Command::new("git");
+        command
             .args(["credential-manager", "github", "login", "--browser", "--force"])
+            .env_remove("GIT_TERMINAL_PROMPT")
+            .env_remove("GCM_INTERACTIVE")
+            .env("GCM_INTERACTIVE", "auto")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
+            .stderr(Stdio::piped());
+        command.spawn()
     } else {
         Command::new("gh")
             .args([
@@ -1601,7 +1802,12 @@ fn github_login_start_blocking() -> Result<LoginStatus, String> {
     }
     std::thread::sleep(Duration::from_millis(400));
     let code = log.lock().ok().and_then(|text| extract_device_code(&text));
-    *guard = Some(LoginJob { child, log });
+    *guard = Some(LoginJob {
+        child,
+        log,
+        used_gcm: use_gcm,
+        snapshot,
+    });
     Ok(LoginStatus {
         state: "waiting".into(),
         code,
@@ -1638,6 +1844,11 @@ fn github_login_status_blocking() -> Result<LoginStatus, String> {
             error: None,
         }),
         Some(status) => {
+            let used_gcm = job.used_gcm;
+            let snapshot = LoginSnapshot {
+                marks: job.snapshot.marks.clone(),
+                newest_user: job.snapshot.newest_user.clone(),
+            };
             *guard = None;
             if !status.success() {
                 return Ok(LoginStatus {
@@ -1658,7 +1869,12 @@ fn github_login_status_blocking() -> Result<LoginStatus, String> {
                 .filter(|out| out.status.success())
                 .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
                 .filter(|token| !token.is_empty());
-            if let Some(token) = gh_token.or_else(credential_token) {
+            let token = if used_gcm {
+                token_after_login(&snapshot).or(gh_token)
+            } else {
+                gh_token.or_else(credential_token)
+            };
+            if let Some(token) = token {
                 fs::create_dir_all(data_root()).map_err(|e| e.to_string())?;
                 fs::write(token_path(), &token).map_err(|e| e.to_string())?;
                 clear_signed_out();
@@ -1682,6 +1898,45 @@ fn github_login_status_blocking() -> Result<LoginStatus, String> {
 #[tauri::command]
 async fn github_login_status() -> Result<LoginStatus, String> {
     tauri::async_runtime::spawn_blocking(github_login_status_blocking)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn github_accounts() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(gcm_accounts)
+        .await
+        .unwrap_or_default()
+}
+
+fn github_use_account_blocking(login: String) -> Result<LoginStatus, String> {
+    let wanted = login.trim().to_string();
+    if wanted.is_empty() || !gcm_accounts().iter().any(|account| account.eq_ignore_ascii_case(&wanted)) {
+        return Err("Этот аккаунт GitHub не сохранён в Git.".into());
+    }
+    let Some(token) = credential_fill(Some(&wanted)) else {
+        return Err("Не удалось прочитать вход этого аккаунта GitHub.".into());
+    };
+    let Some(actual) = account_login(&token) else {
+        return Err("GitHub не принял сохранённый вход этого аккаунта.".into());
+    };
+    if !actual.eq_ignore_ascii_case(&wanted) {
+        return Err(format!("Git вернул аккаунт {actual}, а не {wanted}."));
+    }
+    fs::create_dir_all(data_root()).map_err(|e| e.to_string())?;
+    fs::write(token_path(), &token).map_err(|e| e.to_string())?;
+    clear_signed_out();
+    Ok(LoginStatus {
+        state: "ready".into(),
+        code: None,
+        login: Some(actual),
+        error: None,
+    })
+}
+
+#[tauri::command]
+async fn github_use_account(login: String) -> Result<LoginStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || github_use_account_blocking(login))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -1719,7 +1974,9 @@ pub fn run() {
             github_profile,
             github_logout,
             github_login_start,
-            github_login_status
+            github_login_status,
+            github_accounts,
+            github_use_account
         ])
         .run(tauri::generate_context!())
         .expect("error while running personal schedule launcher");

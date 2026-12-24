@@ -11,7 +11,9 @@
 - The launcher updates only when the published version is newer, and the Windows update step accepts a folder path with spaces
 - Git push uses the signed-in GitHub token. A saved token that can only read the repository is reported instead of a terminal prompt error
 - If the calendar is already on GitHub, the launcher asks for a folder, clones the repository there, and later updates only calendar.config.json from that folder
-- Sick leave and vacation replace the day snowflake or stripe with a red mark, and the day itself stays translucent
+- Sick leave replaces the day snowflake or stripe with a red mark, vacation uses an orange mark, and the day itself stays translucent
+- GitHub sign-in finishes when Git already has more than one saved GitHub account
+- The guides describe the launcher path: sign in, download or create the calendar, then publish
 
 ## [1.3.0]
 

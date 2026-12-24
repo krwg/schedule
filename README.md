@@ -51,13 +51,8 @@ The ordinary path does not require editing TypeScript.
 
 `basePath`, `siteUrl`, `storagePrefix`, and `repoUrl` stay out of the form. The launcher fills them from the repository link.
 
-If you prefer the repository instead of the binary:
-
-1. Fork [krwg/schedule](https://github.com/krwg/schedule).
-2. Copy `calendar.config.example.json` to `calendar.config.json` and fill the fields, or run `npm run setup`.
-3. Push `main` and enable GitHub Pages with GitHub Actions.
-
-Field-by-field notes: [docs/CONFIG.md](./docs/CONFIG.md).  
+Step by step: [docs/GUIDE.md](./docs/GUIDE.md).  
+Fields in a downloaded config: [docs/CONFIG.md](./docs/CONFIG.md).  
 Module map: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ## What the site answers
@@ -70,7 +65,7 @@ Friends, family, and colleagues open a link instead of asking in chat.
 - **Three views** — month, week, day. Month marks work days with a teal pill under the date.
 - **Duties** — yellow marks, independent of the cycle.
 - **Events** — colored marks with a title.
-- **Sick leave and vacation** — translucent fills on the day, so an absence is visible without changing the roster.
+- **Sick leave and vacation** — the day stays translucent. Sick leave is red, vacation is orange, and the roster itself does not change.
 - **Languages** — the launcher chooses the set; the visitor picks one in Settings. The site includes English, Russian, and the other packs in the config.
 - **Themes** — light, dark, or follow the system.
 - **Winter** — Auto (Nov–Feb in `profile.timezone`), Winter, or Off.

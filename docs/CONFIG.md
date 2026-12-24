@@ -1,18 +1,10 @@
 # calendar.config.json
 
-This is the only file a fork needs to edit. The live site of this repository keeps the personal values below so [krwg.github.io/schedule](https://krwg.github.io/schedule/) stays the same calendar. The ordinary way to write this file is the portable launcher [1.3.1] from [krwg/schedule releases](https://github.com/krwg/schedule/releases).
+The portable launcher [1.3.1] writes this file. Download it from [krwg/schedule releases](https://github.com/krwg/schedule/releases). The live site of this repository keeps the personal values below so [krwg.github.io/schedule](https://krwg.github.io/schedule/) stays the same calendar.
 
-Copy-and-fill walkthrough: [GUIDE.md](./GUIDE.md) · [GUIDE.ru.md](./GUIDE.ru.md).
+Launcher walkthrough: [GUIDE.md](./GUIDE.md) · [GUIDE.ru.md](./GUIDE.ru.md).
 
-A blank-ish starting point is [`calendar.config.example.json`](../calendar.config.example.json). Copy it over `calendar.config.json`, then fill every personal field.
-
-A form is also available: `npm run setup`, then open `setup.html` under the Vite base path. Checkboxes toggle GitHub, seasons, holidays, PWA, and ICS. Duties and overrides can be added as rows. Local `npm run dev` can write `calendar.config.json`; otherwise download the file.
-
-Validate with:
-
-```bash
-npm run validate:schedule
-```
+The notes below describe the fields in a config the launcher already saved.
 
 Schema: [`schemas/calendar.schema.json`](../schemas/calendar.schema.json).
 
@@ -81,7 +73,7 @@ Use `[]` when there are no duties.
 
 ## absences
 
-Array of `{ date, kind }`. `kind` is `sick` or `vacation`. They do not change the shift cycle. The day is filled with a translucent sick or vacation color so the absence is visible on the date. In the winter theme they also use snowflakes in the sick or vacation color.
+Array of `{ date, kind }`. `kind` is `sick` or `vacation`. They do not change the shift cycle. The day stays translucent so the absence is visible on the date. Sick leave uses a red mark. Vacation uses an orange mark. In the winter theme the snowflake uses the same color.
 
 ```json
 "absences": [

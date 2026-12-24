@@ -127,3 +127,13 @@ commands.allow = ["github_login_start"]
 identifier = "allow-github-login-status"
 description = "Read GitHub login progress"
 commands.allow = ["github_login_status"]
+
+[[permission]]
+identifier = "allow-github-accounts"
+description = "List GitHub accounts already saved in Git"
+commands.allow = ["github_accounts"]
+
+[[permission]]
+identifier = "allow-github-use-account"
+description = "Sign the launcher in with a saved GitHub account"
+commands.allow = ["github_use_account"]

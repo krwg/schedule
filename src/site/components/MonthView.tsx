@@ -111,7 +111,7 @@ export function MonthView({
               {absence ? (
                 season ? (
                   <span className="work-mark absence-mark">
-                    <SeasonMark size={13} color="var(--danger)" />
+                    <SeasonMark size={13} color={absence.kind === 'vacation' ? 'var(--vacation)' : 'var(--danger)'} />
                   </span>
                 ) : (
                   <span className="absence-pill" aria-hidden />

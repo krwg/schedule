@@ -31,6 +31,8 @@
     "allow-github-logout",
     "allow-github-login-start",
     "allow-github-login-status",
+    "allow-github-accounts",
+    "allow-github-use-account",
     "core:event:default"
   ]
 }

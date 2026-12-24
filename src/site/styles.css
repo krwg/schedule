@@ -19,6 +19,7 @@
   --duty-soft: rgba(212, 160, 23, 0.18);
   --off: #8e8e93;
   --danger: #ff3b30;
+  --vacation: #ff9f0a;
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.06);
   --radius: 16px;
   --font: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
@@ -1104,6 +1105,15 @@ html[data-theme='dark'] .day-cell:hover { filter: brightness(1.08); }
 
 .work-mark.absence-mark {
   color: var(--danger);
+}
+
+.is-vacation .absence-pill {
+  background: var(--vacation);
+}
+
+.is-vacation .work-mark.absence-mark,
+.is-vacation .absence-mark {
+  color: var(--vacation);
 }
 
 .duty-snow {

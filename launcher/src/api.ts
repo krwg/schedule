@@ -117,6 +117,10 @@ function mock<T>(cmd: string, args?: Record<string, unknown>): T {
       return { state: 'manual', code: null, login: null, error: null } as T
     case 'github_login_status':
       return { state: 'idle', code: null, login: null, error: null } as T
+    case 'github_accounts':
+      return [] as T
+    case 'github_use_account':
+      return { state: 'error', code: null, login: null, error: 'browser demo' } as T
     case 'clone_schedule':
       return `${JSON.stringify({
         meta: { version: 8, demo: false },
@@ -192,4 +196,6 @@ export const api = {
   githubLogout: () => call<void>('github_logout'),
   githubLoginStart: () => call<LoginStatus>('github_login_start'),
   githubLoginStatus: () => call<LoginStatus>('github_login_status'),
+  githubAccounts: () => call<string[]>('github_accounts'),
+  githubUseAccount: (login: string) => call<LoginStatus>('github_use_account', { login }),
 }
