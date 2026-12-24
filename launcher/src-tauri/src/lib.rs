@@ -483,8 +483,61 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn embedded_site_dir() -> PathBuf {
+    data_root().join("site-bundle")
+}
+
+fn extract_embedded_site() -> Result<PathBuf, String> {
+    let dest = embedded_site_dir();
+    let pack = include_bytes!("../site-pack.bin");
+    if pack.len() < 9 || &pack[..5] != b"SCHD1" {
+        return Err("Встроенная сборка сайта повреждена.".into());
+    }
+    let count = u32::from_le_bytes(pack[5..9].try_into().unwrap()) as usize;
+    let mut offset = 9;
+    if dest.exists() {
+        fs::remove_dir_all(&dest).map_err(|e| e.to_string())?;
+    }
+    fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+    for _ in 0..count {
+        if offset + 2 > pack.len() {
+            return Err("Встроенная сборка сайта обрезана.".into());
+        }
+        let name_len = u16::from_le_bytes(pack[offset..offset + 2].try_into().unwrap()) as usize;
+        offset += 2;
+        if offset + name_len + 4 > pack.len() {
+            return Err("Встроенная сборка сайта обрезана.".into());
+        }
+        let name = std::str::from_utf8(&pack[offset..offset + name_len]).map_err(|e| e.to_string())?;
+        offset += name_len;
+        let size = u32::from_le_bytes(pack[offset..offset + 4].try_into().unwrap()) as usize;
+        offset += 4;
+        if offset + size > pack.len() {
+            return Err("Встроенная сборка сайта обрезана.".into());
+        }
+        if name.is_empty() || name.contains("..") || name.starts_with('/') || name.contains('\\') {
+            return Err("Встроенная сборка сайта содержит недопустимый путь.".into());
+        }
+        let path = dest.join(name);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::write(&path, &pack[offset..offset + size]).map_err(|e| e.to_string())?;
+        offset += size;
+    }
+    if dest.join("index.html").exists() {
+        Ok(dest)
+    } else {
+        Err("Встроенная сборка сайта неполная.".into())
+    }
+}
+
 fn site_bundle_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    if let Ok(dir) = extract_embedded_site() {
+        return Ok(dir);
+    }
     let mut candidates = Vec::new();
+    candidates.push(embedded_site_dir());
     if let Ok(dir) = app.path().resource_dir() {
         candidates.push(dir.join("site-bundle"));
         candidates.push(dir);

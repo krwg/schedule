@@ -39,4 +39,5 @@ calendar.config.json.bak
 public/calendar.config.json
 launcher/site-bundle
 launcher/src-tauri/site-bundle
+launcher/src-tauri/site-pack.bin
 

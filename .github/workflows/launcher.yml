@@ -3,7 +3,10 @@ name: Launcher portable builds
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    tags: ['1.*']
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -27,12 +30,12 @@ jobs:
             rust_target: x86_64-unknown-linux-gnu
             build: npm run tauri:build
           - os: macos-latest
-            artifact: schedule-macos
+            artifact: schedule-macos-arm64
             binary: launcher/src-tauri/target/release/schedule
             rust_target: aarch64-apple-darwin
             build: npm run tauri:build
-          - os: macos-13
-            artifact: schedule-macos-x64
+          - os: macos-15-intel
+            artifact: schedule-macos
             binary: launcher/src-tauri/target/release/schedule
             rust_target: x86_64-apple-darwin
             build: npm run tauri:build
@@ -49,10 +52,56 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
       - run: npm ci
+      - run: npm run build:launcher-site
+      - run: npm ci
         working-directory: launcher
       - run: ${{ matrix.build }}
         working-directory: launcher
+      - name: Stage portable binary
+        shell: bash
+        run: |
+          mkdir -p staged
+          cp "${{ matrix.binary }}" "staged/${{ matrix.artifact }}"
+          chmod +x "staged/${{ matrix.artifact }}" || true
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.binary }}
+          path: staged/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release notes
+        run: |
+          node --input-type=module -e "import { readFileSync, writeFileSync } from 'node:fs'; const tag = process.env.GITHUB_REF_NAME; const text = readFileSync('CHANGELOG.md', 'utf8'); const marker = '## [' + tag + ']'; const start = text.indexOf(marker); if (start < 0) throw new Error('CHANGELOG has no section for ' + tag); const rest = text.slice(start + 3); const end = rest.indexOf('\n## '); const body = (end === -1 ? text.slice(start) : text.slice(start, start + 3 + end)).trim() + '\n'; writeFileSync('release-notes.md', body);"
+      - name: Check release files
+        run: |
+          test -f dist/schedule-windows-x64.exe
+          test -f dist/schedule-windows-x86.exe
+          test -f dist/schedule-linux-x64
+          test -f dist/schedule-macos-arm64
+          test -f dist/schedule-macos
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "[${{ github.ref_name }}]"
+          body_path: release-notes.md
+          files: |
+            dist/schedule-windows-x64.exe
+            dist/schedule-windows-x86.exe
+            dist/schedule-linux-x64
+            dist/schedule-macos-arm64
+            dist/schedule-macos
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false
