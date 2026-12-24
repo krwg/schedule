@@ -4,13 +4,13 @@ import { applyIndexHtml } from './publish/html'
 import { buildManifest } from './publish/pwa'
 import { buildStatusPayload } from './publish/status'
 import { buildIcsBody } from './publish/ics'
-import { buildBusyIntervals, buildShifts, nextShift } from './engine/schedule'
+import { buildShifts, buildStatusIntervals, nextShift } from './engine/schedule'
 
 describe('publish module', () => {
   it('builds status from the same engine as the site', () => {
     const now = Date.now()
     const payload = buildStatusPayload(calendar, now)
-    const next = nextShift(buildBusyIntervals(calendar, now), now)
+    const next = nextShift(buildStatusIntervals(calendar, now), now)
     expect(payload.version).toBe(1)
     expect(payload.url).toBe(calendar.site.siteUrl)
     expect(payload.next?.date ?? null).toBe(next?.date ?? null)

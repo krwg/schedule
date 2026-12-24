@@ -12,6 +12,7 @@
 - Git push uses the signed-in GitHub token. A saved token that can only read the repository is reported instead of a terminal prompt error
 - If the calendar is already on GitHub, the launcher asks for a folder, clones the repository there, and later updates only calendar.config.json from that folder
 - Sick leave replaces the day snowflake or stripe with a red mark, vacation uses an orange mark, and the day itself stays translucent
+- The countdown to the next shift skips sick leave and vacation days
 - GitHub sign-in finishes when Git already has more than one saved GitHub account
 - The guides describe the launcher path: sign in, download or create the calendar, then publish
 

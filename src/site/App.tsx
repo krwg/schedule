@@ -21,7 +21,7 @@ import { allowedLanguages, detectLang, fill, tLang, type I18nKey } from '../i18n
 import { indexEvents, localizedText } from '../engine/events'
 import { githubProfileUrl } from '../engine/github'
 import { resolveHolidays } from '../engine/holidayPacks'
-import { buildBusyIntervals, buildDuties, buildShifts, effectiveUntil, indexStarts, shiftsToIcs, todayInZone } from '../engine/schedule'
+import { buildBusyIntervals, buildDuties, buildShifts, buildStatusIntervals, effectiveUntil, indexStarts, shiftsToIcs, todayInZone } from '../engine/schedule'
 import { addDays, dowMon0, parseYmd, weekDates } from '../engine/time'
 import { isEmbedMode, readUrlState, writeUrlState } from './urlState'
 import type { CalendarConfig, Lang, ThemeMode, ViewMode } from '../config/types'
@@ -91,6 +91,7 @@ export function CalendarApp({
   const shifts = useMemo(() => buildShifts(cfg), [cfg])
   const duties = useMemo(() => buildDuties(cfg), [cfg])
   const busy = useMemo(() => buildBusyIntervals(cfg), [cfg])
+  const statusShifts = useMemo(() => buildStatusIntervals(cfg), [cfg])
   const starts = useMemo(() => indexStarts(shifts), [shifts])
   const dutyStarts = useMemo(() => indexStarts(duties), [duties])
   const eventsByDate = useMemo(() => indexEvents(events), [events])
@@ -245,8 +246,8 @@ export function CalendarApp({
 
   const upcoming = useMemo(() => {
     const now = Date.now()
-    return busy.filter((s) => s.startMs > now).slice(0, 4)
-  }, [busy, tick])
+    return statusShifts.filter((s) => s.startMs > now).slice(0, 4)
+  }, [statusShifts, tick])
 
   return (
     <div className={`app${menuOpen ? ' menu-open' : ''}${embed ? ' is-embed' : ''}${season ? ` is-season is-${season}` : ''}`}>
@@ -297,7 +298,7 @@ export function CalendarApp({
 
         <div className="status-sticky">
           <StatusCard
-            shifts={busy}
+            shifts={statusShifts}
             formatDay={formatDay}
             formatTime={formatTime}
             season={season}

@@ -79,6 +79,11 @@ export function buildBusyIntervals(cfg: ScheduleFile, nowMs = Date.now()): Shift
   return [...buildShifts(cfg, nowMs), ...buildDuties(cfg, nowMs)].sort((a, b) => a.startMs - b.startMs)
 }
 
+export function buildStatusIntervals(cfg: ScheduleFile, nowMs = Date.now()): Shift[] {
+  const absent = new Set((cfg.absences ?? []).map((item) => item.date))
+  return buildBusyIntervals(cfg, nowMs).filter((item) => !absent.has(item.date))
+}
+
 
 export function spillFromPrev(prev: Shift | undefined) {
   return Boolean(prev?.overnight)

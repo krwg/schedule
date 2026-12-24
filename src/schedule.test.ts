@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calendar } from './config/load'
-import { activeShift, buildDuties, buildShifts, effectiveUntil, isOvernightTimes, isWorkStartDate, shiftsToIcs, spillFromPrev } from './engine/schedule'
+import { activeShift, buildDuties, buildShifts, buildStatusIntervals, effectiveUntil, isOvernightTimes, isWorkStartDate, nextShift, shiftsToIcs, spillFromPrev } from './engine/schedule'
 import { addDays, zonedDateTimeToUtc } from './engine/time'
 
 const cfg = calendar
@@ -159,5 +159,22 @@ describe('personal calendar lock', () => {
     expect(cfg.site.basePath).toBe('/schedule/')
     expect(cfg.site.storagePrefix).toBe('kogda')
     expect(cfg.site.uidHost).toBe('when-i-work')
+  })
+})
+
+describe('absence days', () => {
+  it('skips sick leave and vacation when choosing the next shift for the countdown', () => {
+    const start = firstWorkStart()
+    let nextStart = addDays(start, 1)
+    while (nextStart < cfg.pattern.until && !isWorkStartDate(cfg, nextStart)) nextStart = addDays(nextStart, 1)
+    const sample = {
+      ...cfg,
+      absences: [{ date: start, kind: 'sick' as const }],
+    }
+    const before = zonedDateTimeToUtc(start, '12:00', cfg.profile.timezone) - 24 * 60 * 60 * 1000
+    const skipped = nextShift(buildStatusIntervals(sample, before), before)
+    expect(skipped?.date).not.toBe(start)
+    expect(buildStatusIntervals(sample, before).some((item) => item.date === start)).toBe(false)
+    expect(skipped?.date).toBe(nextStart)
   })
 })

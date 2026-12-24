@@ -1,5 +1,5 @@
 import type { CalendarConfig } from '../config/types'
-import { activeShift, buildBusyIntervals, nextShift, todayInZone } from '../engine/schedule'
+import { activeShift, buildStatusIntervals, nextShift, todayInZone } from '../engine/schedule'
 
 
 export const STATUS_API_VERSION = 1
@@ -28,7 +28,7 @@ function joinUrl(siteUrl: string, file: string) {
 }
 
 export function buildStatusPayload(cfg: CalendarConfig, nowMs = Date.now()): StatusPayload {
-  const shifts = buildBusyIntervals(cfg, nowMs)
+  const shifts = buildStatusIntervals(cfg, nowMs)
   const current = activeShift(shifts, nowMs)
   const next = nextShift(shifts, nowMs)
   const today = todayInZone(cfg, nowMs)
