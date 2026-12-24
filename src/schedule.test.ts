@@ -154,7 +154,7 @@ describe('personal calendar lock', () => {
     const byDate = new Map(buildShifts(cfg).map((s) => [s.date, s]))
     expect(byDate.get('2027-11-30')).toMatchObject({ start: '19:30', end: '07:30' })
     expect(byDate.get('2027-12-04')).toMatchObject({ start: '20:30', end: '08:30' })
-    expect(cfg.duties ?? []).toEqual([])
+    expect(cfg.duties ?? []).toEqual([{ date: '2027-01-02', start: '13:00', end: '17:00' }])
     expect(cfg.site.title).toBe('When I work')
     expect(cfg.site.basePath).toBe('/schedule/')
     expect(cfg.site.storagePrefix).toBe('kogda')
