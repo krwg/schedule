@@ -298,6 +298,10 @@
   ],
   "absences": [
     {
+      "date": "2026-12-17",
+      "kind": "vacation"
+    },
+    {
       "date": "2026-12-22",
       "kind": "sick"
     },
